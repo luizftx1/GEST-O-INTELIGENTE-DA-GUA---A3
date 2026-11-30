@@ -24,9 +24,7 @@ Esta solução monitora pressão e vazão de cada setor da rede com sensores IoT
 
 ## Links
 
-- MVP publicado (Vercel): https://vercel.app
-- Product Backlog (Jira): https://atlassian.net
-- Vídeo demonstrativo: [inserir link do vídeo]
+- MVP publicado (Vercel): https://paineldocliente.vercel.app/ 
 
 ## Como acessar os artefatos
 
@@ -39,7 +37,6 @@ Esta solução monitora pressão e vazão de cada setor da rede com sensores IoT
 | Arquitetura | `architecture/arquitetura-geral.md` e `architecture/diagrama-componentes.png` |
 | Cronograma e sprints | `planning/cronograma.md` |
 | Product Backlog | `planning/product-backlog.md` |
-| Roteiro do vídeo | `planning/roteiro-video.md` |
 | Prints do protótipo | `images/` |
 
 ### Rodar o MVP localmente
