@@ -1,8 +1,0 @@
-.DS_Store
-Thumbs.db
-*.tmp
-*.log
-node_modules/
-.env
-.vscode/
-__pycache__/
