@@ -24,9 +24,8 @@ Esta solução monitora pressão e vazão de cada setor da rede com sensores IoT
 
 ## Links
 
-- Protótipo no Figma: [inserir link do Figma]
-- MVP publicado (GitHub Pages): https://USUARIO.github.io/gestao-inteligente-agua/
-- Product Backlog (Jira): https://luizfelipet.atlassian.net/jira/software/projects/GIDA/boards/2
+- MVP publicado (Vercel): https://vercel.app
+- Product Backlog (Jira): https://atlassian.net
 - Vídeo demonstrativo: [inserir link do vídeo]
 
 ## Como acessar os artefatos
@@ -34,14 +33,14 @@ Esta solução monitora pressão e vazão de cada setor da rede com sensores IoT
 | Artefato | Onde está |
 | --- | --- |
 | MVP (painel operacional + app do cliente) | `index.html` |
-| Requisitos funcionais | `docs/requirements/requisitos-funcionais.md` |
-| Requisitos não funcionais | `docs/requirements/requisitos-nao-funcionais.md` |
-| Priorização MoSCoW | `docs/requirements/priorizacao-moscow.md` |
-| Arquitetura | `docs/architecture/arquitetura-geral.md` e `diagrama-componentes.png` |
-| Cronograma e sprints | `docs/planning/cronograma.md` |
-| Product Backlog | `docs/planning/product-backlog.md` |
-| Roteiro do vídeo | `docs/planning/roteiro-video.md` |
-| Prints do protótipo | `assets/images/` |
+| Requisitos funcionais | `requirements/requisitos-funcionais.md` |
+| Requisitos não funcionais | `requirements/requisitos-nao-funcionais.md` |
+| Priorização MoSCoW | `requirements/priorizacao-moscow.md` |
+| Arquitetura | `architecture/arquitetura-geral.md` e `architecture/diagrama-componentes.png` |
+| Cronograma e sprints | `planning/cronograma.md` |
+| Product Backlog | `planning/product-backlog.md` |
+| Roteiro do vídeo | `planning/roteiro-video.md` |
+| Prints do protótipo | `images/` |
 
 ### Rodar o MVP localmente
 
@@ -58,8 +57,7 @@ Os dados são simulados: cada leitura equivale a 1 minuto, e a demonstração ro
 
 ## Tecnologias
 
-- Protótipo: Figma
-- MVP / front-end: HTML, CSS e JavaScript (sem dependências)
+- Protótipo e MVP / front-end: HTML, CSS e JavaScript (sem dependências)
 - Back-end previsto: Supabase (API, Auth, Realtime) e PostgreSQL
 - Engine de IA prevista: API em Python
 - Notificações previstas: Firebase Cloud Messaging
@@ -70,10 +68,8 @@ Os dados são simulados: cada leitura equivale a 1 minuto, e a demonstração ro
 | Item | Status |
 | --- | --- |
 | Diagnóstico, requisitos e arquitetura | Concluído |
-| Protótipo (Figma e HTML) | Concluído |
+| Protótipo navegável e MVP (HTML/CSS/JS) | Concluído |
 | MVP com simulação, detecção de anomalias e ordens de serviço | Concluído |
 | Notificações push reais (FCM) | Previsto |
 | Login e banco em nuvem (Supabase) | Previsto |
 | Integração com sensores reais e piloto em campo | Previsto |
-
-
