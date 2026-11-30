@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gestão Inteligente de Água</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: painel operacional em duas colunas (rede + alertas) e app do cliente em moldura de celular.
+   Cor: azul-marinho da marca, azul-água como acento, verde-azulado de apoio; semáforo da NBR 12218 só para estado.
+   Tipo: Plus Jakarta Sans (interface), IBM Plex Mono (leituras dos sensores). */
+:root{
+  --bg:#EEF3F8; --surface:#FFFFFF; --surface-2:#E6EDF5; --surface-3:#F6F9FC;
+  --ink:#0A1B33; --muted:#586A82; --line:#D3DDEA; --line-2:#E3EAF3;
+  --brand:#052C65; --brand-ink:#FFFFFF; --accent:#0B7FD0; --accent-soft:#DCEEFB; --teal:#00897B;
+  --pipe:#7FA3C7; --map-fill:#F2F7FC;
+  --crit:#B3261E; --crit-f:#D93B30; --crit-bg:#FBE4E2;
+  --high:#B84A0A; --high-f:#E8610F; --high-bg:#FDE8D9;
+  --med:#8A5E00; --med-f:#F2B01E; --med-bg:#FCF0CB;
+  --ok:#1B7A44; --ok-f:#2E9B58; --ok-bg:#DDF3E6;
+  --low:#1F5FBF; --low-f:#3B82E0; --low-bg:#DEEAFB;
+  --shadow:0 1px 2px rgba(10,27,51,.06),0 6px 18px rgba(10,27,51,.06);
+  --sans:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#08121F; --surface:#0F1D31; --surface-2:#16283F; --surface-3:#0B1829;
+    --ink:#E8F0FA; --muted:#93A6BE; --line:#223650; --line-2:#1A2C44;
+    --brand:#0B3B84; --brand-ink:#FFFFFF; --accent:#4DB0F2; --accent-soft:#12324F; --teal:#3CC6B4;
+    --pipe:#3F6A96; --map-fill:#0C1A2C;
+    --crit:#FF8A80; --crit-f:#F0564B; --crit-bg:#3A1816;
+    --high:#FFAB70; --high-f:#F47A2A; --high-bg:#3A2314;
+    --med:#F7CB5A; --med-f:#F2B01E; --med-bg:#3A2F0E;
+    --ok:#6FD79A; --ok-f:#3DB96F; --ok-bg:#12301F;
+    --low:#8DBAFF; --low-f:#5B9BF0; --low-bg:#14284A;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#08121F; --surface:#0F1D31; --surface-2:#16283F; --surface-3:#0B1829;
+  --ink:#E8F0FA; --muted:#93A6BE; --line:#223650; --line-2:#1A2C44;
+  --brand:#0B3B84; --brand-ink:#FFFFFF; --accent:#4DB0F2; --accent-soft:#12324F; --teal:#3CC6B4;
+  --pipe:#3F6A96; --map-fill:#0C1A2C;
+  --crit:#FF8A80; --crit-f:#F0564B; --crit-bg:#3A1816;
+  --high:#FFAB70; --high-f:#F47A2A; --high-bg:#3A2314;
+  --med:#F7CB5A; --med-f:#F2B01E; --med-bg:#3A2F0E;
+  --ok:#6FD79A; --ok-f:#3DB96F; --ok-bg:#12301F;
+  --low:#8DBAFF; --low-f:#5B9BF0; --low-bg:#14284A;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg{display:block}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* shell */
+.shell{display:grid;grid-template-columns:216px minmax(0,1fr);gap:20px;max-width:1480px;margin:0 auto;padding-block:16px;min-height:100vh}
+.rail{position:sticky;top:16px;align-self:start;display:flex;flex-direction:column;gap:6px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px}
+.brand-mark{width:34px;height:34px;border-radius:10px;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center}
+.brand b{display:block;font-weight:800;font-size:14px;line-height:1.15}
+.brand span{font-size:11px;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600}
+.nav a:hover{background:var(--surface-2);color:var(--ink)}
+.nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.nav .count{margin-left:auto;font:600 11px var(--mono);background:var(--crit-f);color:#fff;border-radius:99px;padding:1px 7px}
+.rail-foot{margin-top:14px;padding:10px;border-radius:10px;background:var(--surface-3);border:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.main{min-width:0;display:flex;flex-direction:column;gap:16px}
+
+/* top bar */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.top h1{font-size:22px;line-height:1.2;margin:0;font-weight:800;text-wrap:balance}
+.top .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.top-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg a,.seg button{border:0;background:none;padding:7px 12px;border-radius:9px;font-weight:700;color:var(--muted);text-decoration:none;font-size:13px}
+.seg a[aria-current="page"],.seg button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+.live{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font:500 12.5px var(--mono)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok-f);box-shadow:0 0 0 0 var(--ok-f);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok-f) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:13px}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{background:var(--crit-f);border-color:var(--crit-f);color:#fff}
+.btn.good{background:var(--ok-f);border-color:var(--ok-f);color:#fff}
+.btn.ghost{background:none}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.sm{padding:6px 11px;font-size:12px}
+.iconbtn{width:38px;height:38px;padding:0}
+
+/* cards */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px;min-width:0}
+.card h2{font-size:15px;margin:0;font-weight:800}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.card-h .hint{color:var(--muted);font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi .l{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .v{font:600 28px/1.1 var(--mono);letter-spacing:-.02em}
+.kpi .v small{font:600 13px var(--sans);color:var(--muted);margin-left:4px;letter-spacing:0}
+.kpi .d{font-size:12px;color:var(--muted)}
+.kpi.warn .v{color:var(--high)}
+.kpi .sev-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.grid-ov{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--surface-2);color:var(--muted)}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-crit{background:var(--crit-bg);color:var(--crit)}
+.s-high{background:var(--high-bg);color:var(--high)}
+.s-med{background:var(--med-bg);color:var(--med)}
+.s-low{background:var(--low-bg);color:var(--low)}
+.s-ok{background:var(--ok-bg);color:var(--ok)}
+.c-crit{--c:var(--crit-f)}.c-high{--c:var(--high-f)}.c-med{--c:var(--med-f)}.c-low{--c:var(--low-f)}.c-ok{--c:var(--ok-f)}
+
+/* map */
+.map{background:var(--map-fill);border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+.map svg{width:100%;height:auto}
+.sector{cursor:pointer}
+.sector .tile{fill:var(--surface);stroke:var(--line);stroke-width:1.5;transition:stroke .2s}
+.sector:hover .tile{stroke:var(--accent)}
+.sector.sel .tile{stroke:var(--accent);stroke-width:3}
+.sector:focus-visible{outline:none}
+.sector:focus-visible .tile{stroke:var(--accent);stroke-width:3;stroke-dasharray:6 3}
+.sector .sid{font:800 22px var(--sans);fill:var(--ink)}
+.sector .snm{font:600 11.5px var(--sans);fill:var(--muted)}
+.sector .sv{font:500 13px var(--mono);fill:var(--ink)}
+.sector .sl{font:500 10.5px var(--sans);fill:var(--muted)}
+.tag{font:700 10px var(--sans);fill:#fff}
+.pulse{transform-box:fill-box;transform-origin:center;display:none}
+.pulse.on{display:block;animation:ring 1.8s ease-out infinite}
+@keyframes ring{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* alerts list */
+.alist{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.aitem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);width:100%;text-align:left}
+.aitem:hover{border-color:var(--accent);background:var(--surface-3)}
+.aitem .ai-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+.aitem b{display:block;font-weight:700;font-size:13.5px}
+.aitem .m{font-size:12px;color:var(--muted)}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:13px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 12px;font-weight:700;font-size:12.5px;color:var(--muted)}
+.tabs button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+
+/* charts */
+.chart svg{width:100%;height:auto}
+.chart .ax{fill:var(--muted);font:11px var(--mono)}
+.chart .gl{stroke:var(--line-2);stroke-width:1}
+.chart .lbl{font:700 11px var(--sans)}
+.chart{cursor:crosshair;touch-action:pan-y}
+
+/* tables */
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--surface-3)}
+.bar{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden;min-width:60px}
+.bar>i{display:block;height:100%;border-radius:9px;background:var(--ok-f)}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(5,15,30,.5);z-index:40;display:none}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);z-index:41;transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:-12px 0 40px rgba(0,0,0,.25)}
+.drawer.on{transform:none}
+.dr-h{display:flex;align-items:flex-start;gap:12px;padding:16px max(16px,env(safe-area-inset-right,0px)) 12px 16px;padding-top:max(16px,env(safe-area-inset-top,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.dr-h h2{margin:6px 0 2px;font-size:19px;line-height:1.2;font-weight:800}
+.dr-body{overflow-y:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 24px 16px;display:flex;flex-direction:column;gap:14px;flex:1}
+.dr-f{padding:12px max(16px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) 16px;background:var(--surface);border-top:1px solid var(--line)}
+.ia{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ia .cell{background:var(--surface-3);border:1px solid var(--line-2);border-radius:12px;padding:10px 12px}
+.ia .cell .l{font-size:11.5px;color:var(--muted);font-weight:600}
+.ia .cell .v{font:600 20px var(--mono)}
+.ia .cell .v small{font:600 12px var(--sans);color:var(--muted)}
+.diag{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.diag li{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;background:var(--surface-3);border:1px solid var(--line-2);font-size:13px}
+.act{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.act .n{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:800}
+.act.done .n{background:var(--ok-bg);color:var(--ok)}
+.act b{display:block}
+.act .m{font-size:12px;color:var(--muted)}
+.form{grid-column:1/-1;display:grid;gap:10px;padding-top:6px;border-top:1px dashed var(--line);margin-top:4px}
+.form label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}
+.form select,.form textarea{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-3);font-weight:500;color:var(--ink);resize:vertical}
+.form .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.confirm{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:10px;background:var(--high-bg);color:var(--high);font-size:12.5px;font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;grid-column:1/-1}
+.step{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);font-weight:600}
+.step i{height:6px;border-radius:9px;background:var(--surface-2);display:block}
+.step.on i{background:var(--accent)}
+.step.cur{color:var(--ink)}
+.step small{font:500 10.5px var(--mono);color:var(--muted)}
+.tl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:0}
+.tl li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:6px 0;font-size:13px;border-bottom:1px solid var(--line-2)}
+.tl li:last-child{border-bottom:0}
+.tl time{font:500 12px var(--mono);color:var(--muted)}
+.notice{font-size:12px;color:var(--muted);margin:0}
+.hint-box{font-size:12.5px;color:var(--muted);padding:10px 12px;background:var(--surface-3);border:1px dashed var(--line);border-radius:10px}
+
+/* simulator */
+.sim{position:fixed;z-index:42;top:max(72px,calc(env(safe-area-inset-top,0px) + 60px));right:max(16px,env(safe-area-inset-right,0px));width:min(340px,calc(100% - 32px));background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:16px;display:none}
+.sim.on{display:block}
+.sim h3{margin:0 0 4px;font-size:15px;font-weight:800}
+.sim p{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+.sim .fld{display:grid;gap:4px;margin-bottom:10px;font-size:12px;font-weight:700;color:var(--muted)}
+.sim select{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-3)}
+.sim .btns{display:grid;gap:8px}
+.sim ol{margin:12px 0 0;padding-left:18px;color:var(--muted);font-size:12.5px}
+
+/* toasts */
+.toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(440px,calc(100% - 32px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:var(--brand);color:#fff;border-radius:12px;padding:11px 14px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:13px;font-weight:600;animation:up .25s ease}
+.toast.crit{background:var(--crit-f)}
+.toast.ok{background:var(--ok-f)}
+@keyframes up{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+
+/* app do cliente */
+.app-wrap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;align-items:start;justify-content:center}
+.phone{width:100%;max-width:392px;margin:0 auto;border-radius:44px;background:#CAD6E4;padding:10px;box-shadow:0 20px 60px rgba(5,25,60,.25)}
+:root[data-theme="dark"] .phone{background:#223650}
+.screen{position:relative;border-radius:34px;background:var(--bg);height:min(800px,calc(100vh - 150px));min-height:620px;display:flex;flex-direction:column;overflow:hidden}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:104px;height:28px;border-radius:99px;background:#050B16;z-index:5}
+.scr-body{flex:1;overflow-y:auto;padding:52px 16px 96px;display:flex;flex-direction:column;gap:14px}
+.tabbar{position:absolute;left:12px;right:12px;bottom:12px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow);border:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:14px;font-size:11px;font-weight:700;color:var(--muted)}
+.tabbar button[aria-current="page"]{color:var(--accent)}
+.tabbar .ico{width:20px;height:20px}
+.pushbn{position:absolute;left:12px;right:12px;top:44px;z-index:6;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.25);padding:10px 12px;display:flex;gap:10px;align-items:flex-start;transform:translateY(-140%);opacity:0;pointer-events:none;transition:transform .35s ease,opacity .2s}
+.pushbn.on{transform:none;opacity:1}
+.pushbn .ic{width:34px;height:34px;border-radius:10px;background:var(--crit-bg);color:var(--crit);display:grid;place-items:center;flex:none}
+.pushbn b{display:block;font-size:13px}
+.pushbn span{font-size:12px;color:var(--muted)}
+.a-hd{display:flex;justify-content:space-between;align-items:flex-start}
+.a-hd .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.a-hd h3{margin:2px 0 0;font-size:22px;font-weight:800;display:flex;align-items:center;gap:6px}
+.bell{position:relative;width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.bell i{position:absolute;top:9px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--crit-f);border:2px solid var(--surface)}
+.banner{display:flex;gap:10px;align-items:center;padding:12px;border-radius:16px;text-align:left;width:100%;border:1px solid transparent}
+.banner .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.55);flex:none}
+.banner b{display:block;font-size:11px;letter-spacing:.06em}
+.banner span{font-size:12.5px;font-weight:600;display:block}
+.banner time{font-size:11px;opacity:.7;white-space:nowrap}
+.hero{border-radius:22px;padding:18px;color:#fff;background:linear-gradient(160deg,#1593D8,#0A5FA8);box-shadow:0 14px 28px rgba(10,95,168,.28)}
+.hero .k{font-size:11px;letter-spacing:.1em;opacity:.85;font-weight:700}
+.hero .n{font:600 40px/1.1 var(--mono);margin:6px 0}
+.hero .n small{font:600 15px var(--sans);opacity:.85;margin-left:4px}
+.hero .pill{display:inline-block;background:rgba(255,255,255,.2);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:10px;height:84px;margin-top:16px;border-bottom:1px solid rgba(255,255,255,.25)}
+.bars div{flex:1;border-radius:8px 8px 3px 3px;background:rgba(255,255,255,.38);position:relative;min-height:6px}
+.bars div.an{background:#FF9DB0}
+.bars div.an::before{content:"IA";position:absolute;top:-20px;left:50%;transform:translateX(-50%);background:#E5384F;color:#fff;font:700 10px var(--sans);padding:1px 6px;border-radius:5px}
+.barlbl{display:flex;gap:10px;font:500 10px var(--mono);opacity:.8;margin-top:4px}
+.barlbl span{flex:1;text-align:center}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mini .card{padding:12px 14px;box-shadow:none;border-radius:16px}
+.mini .l{font-size:12px;color:var(--muted);font-weight:600}
+.mini .v{font:600 22px var(--mono);margin:2px 0}
+.mini .v small{font:600 12px var(--sans);color:var(--muted)}
+.mini .t{font-size:12px;font-weight:700}
+.a-top{display:flex;align-items:center;gap:10px}
+.a-top h3{margin:0;font-size:17px;font-weight:800}
+.card.flat{box-shadow:none;border-radius:16px;padding:14px}
+.sev-card{border-radius:18px;padding:14px;border:1px solid}
+.sev-card.crit,.sev-card.high{background:var(--crit-bg);border-color:color-mix(in srgb,var(--crit-f) 35%,transparent);color:var(--crit)}
+.sev-card.med{background:var(--med-bg);border-color:color-mix(in srgb,var(--med-f) 40%,transparent);color:var(--med)}
+.sev-card h4{margin:8px 0 4px;font-size:16px}
+.sev-card p{margin:0 0 10px;font-size:12.5px;color:var(--ink);opacity:.82}
+.prob{display:flex;justify-content:space-between;background:var(--surface);color:var(--ink);padding:9px 12px;border-radius:12px;font-size:12.5px;font-weight:600}
+.prob b{color:var(--crit)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-2)}
+.sw:last-child{border-bottom:0}
+.sw label{font-weight:600}
+.switch{appearance:none;width:44px;height:26px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);position:relative;cursor:pointer;flex:none;transition:background .2s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.switch:checked{background:var(--accent);border-color:var(--accent)}
+.switch:checked::after{transform:translateX(18px)}
+.side-note{display:flex;flex-direction:column;gap:14px}
+.side-note ol{margin:0;padding-left:18px;color:var(--muted)}
+.side-note li{margin-bottom:6px}
+
+@media (max-width:1180px){.grid-ov{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:960px){
+  .shell{grid-template-columns:1fr;padding-bottom:84px}
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:30;border-radius:18px 18px 0 0;padding:6px max(10px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));flex-direction:row;justify-content:center}
+  .brand,.rail-foot{display:none}
+  .nav{flex-direction:row;width:100%;justify-content:space-around}
+  .nav a{flex-direction:column;gap:2px;font-size:11px;padding:6px 8px;position:relative;text-align:center}
+  .nav .count{position:absolute;top:0;right:2px;margin:0;font-size:10px;padding:0 5px}
+  .app-wrap{grid-template-columns:1fr}
+  .shell.on-app .rail{display:none}
+  .shell.on-app{padding-bottom:16px}
+}
+@media (max-width:560px){
+  .top h1{font-size:19px}
+  .ia{grid-template-columns:1fr}
+  .steps{gap:2px}
+  .step{font-size:10px}
+  .screen{height:calc(100vh - 170px);min-height:560px}
+  .phone{padding:6px;border-radius:36px}
+  .kpi .v{font-size:24px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<div class="shell" id="shell">
+  <aside class="rail" aria-label="Navegação">
+    <div class="brand">
+      <div class="brand-mark"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3.2s6 6.1 6 10.3a6 6 0 1 1-12 0C6 9.3 12 3.2 12 3.2z"/></svg></div>
+      <div><b>Gestão Inteligente<br>de Água</b><span>Painel operacional</span></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="rail-foot">Protótipo com dados simulados. Nenhuma leitura vem de sensores reais.</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div><h1 id="ttl"></h1><div class="sub" id="sub"></div></div>
+      <div class="top-actions">
+        <div class="live" title="Cada leitura simulada equivale a 1 minuto"><span class="dot"></span><span id="clock" class="mono">--:--</span></div>
+        <div class="seg" role="group" aria-label="Superfície">
+          <a href="#painel" id="sw-painel">Painel</a><a href="#app" id="sw-app">App do cliente</a>
+        </div>
+        <button class="btn" id="simbtn" aria-expanded="false" aria-controls="sim"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4v16M19 4v16M5 9h14M5 15h14"/></svg>Simulador</button>
+        <button class="btn iconbtn" id="themebtn" aria-label="Alternar tema claro e escuro"><svg class="ico" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+      </div>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-title" aria-hidden="true"></aside>
+<section class="sim" id="sim" aria-label="Simulador de ocorrências">
+  <h3>Simulador de ocorrências</h3>
+  <p>Cada leitura simulada equivale a 1 minuto, e a demonstração roda 30 vezes mais rápido que o tempo real.</p>
+  <label class="fld">Setor <select id="sim-sec"></select></label>
+  <div class="btns">
+    <button class="btn danger" id="sim-leak"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3.2s6 6.1 6 10.3a6 6 0 1 1-12 0C6 9.3 12 3.2 12 3.2z"/></svg>Simular vazamento no setor</button>
+    <button class="btn" id="sim-press"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 20a8 8 0 1 1 16 0"/></svg>Simular pressão alta (falha na VRP)</button>
+    <button class="btn" id="sim-home"><svg class="ico" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7 M6 10v10h12V10"/></svg>Simular vazamento na residência (app)</button>
+    <button class="btn ghost" id="sim-reset">Reiniciar demonstração</button>
+  </div>
+  <ol>
+    <li>Abra o alerta do Setor B2 e veja o ponto de anomalia no gráfico.</li>
+    <li>Execute o fechamento do registro e envie a ordem de serviço à equipe.</li>
+    <li>Acompanhe o status até a conclusão e marque o incidente como resolvido.</li>
+  </ol>
+</section>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+/* ============ utilidades ============ */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const fmt=(n,d=0)=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=t=>{t=((Math.round(t)%1440)+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const IC={
+ drop:'M12 3.2s6 6.1 6 10.3a6 6 0 1 1-12 0C6 9.3 12 3.2 12 3.2z',
+ bell:'M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 19a2 2 0 0 0 4 0',
+ alert:'M12 4 3 20h18L12 4zM12 10v4M12 17.2v.1',
+ tool:'M14.5 6.5a4 4 0 0 1 4.9 4.9l-9.8 9.8a2 2 0 0 1-2.8-2.8l9.8-9.8z',
+ map:'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+ chart:'M4 19V5M4 19h16M8 15l3-4 3 2 5-6',
+ chip:'M8 8h8v8H8zM4 10h2M4 14h2M18 10h2M18 14h2M10 4v2M14 4v2M10 18v2M14 18v2',
+ home:'M4 11l8-7 8 7M6 10v10h12V10',
+ shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z',
+ gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13a7.5 7.5 0 0 0 0-2l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-1.7-1L15 3h-4l-.4 2.4a7.5 7.5 0 0 0-1.7 1l-2.3-.9-2 3.4 2 1.5a7.5 7.5 0 0 0 0 2l-2 1.5 2 3.4 2.3-.9c.5.4 1.1.7 1.7 1L11 21h4l.4-2.4c.6-.3 1.2-.6 1.7-1l2.3.9 2-3.4-2-1.5z',
+ check:'M5 12.5l4.5 4.5L19 7.5',
+ x:'M6 6l12 12M18 6 6 18',
+ valve:'M4 12h5M15 12h5M9 8h6v8H9zM12 8V4M9 4h6',
+ send:'M4 12 20 4l-5 16-3-7-8-1z',
+ back:'M15 5l-7 7 7 7',
+ pin:'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+ moon:'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+ sun:'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5',
+ copy:'M9 9h10v11H9zM5 15V4h10',
+ verified:'M12 2l2.4 2 3.1-.3 1 3 2.7 1.6-.9 3 .9 3-2.7 1.6-1 3-3.1-.3L12 22l-2.4-2-3.1.3-1-3L2.8 15.7l.9-3-.9-3 2.7-1.6 1-3 3.1.3L12 2zM8.5 12l2.5 2.5L15.5 10'
+};
+const ic=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+
+/* ============ modelo ============ */
+const SIGMA=2.2, N=180;
+const TEAMS={leste:'Equipe de Reparos Leste',centro:'Equipe de Reparos Centro',plantao:'Plantão 24 h'};
+const OS_STEPS=['Enviada','Recebida','A caminho','Em reparo','Concluída'];
+const SEVR={'Baixa':0,'Média':1,'Alta':2,'Crítica':3};
+const SEVC={'Baixa':'low','Média':'med','Alta':'high','Crítica':'crit'};
+const BANDS=[
+ {max:5,  name:'Perigo',            sev:'Crítica',side:'baixa'},
+ {max:10, name:'Alta preocupação',  sev:'Alta',   side:'baixa'},
+ {max:15, name:'Preocupação média', sev:'Média',  side:'baixa'},
+ {max:40, name:'Normal',            sev:null,     side:''},
+ {max:50, name:'Preocupação média', sev:'Média',  side:'alta'},
+ {max:60, name:'Alta preocupação',  sev:'Alta',   side:'alta'},
+ {max:1e9,name:'Perigo',            sev:'Crítica',side:'alta'}
+];
+const bandOf=p=>BANDS.find(b=>p<b.max);
+const demand=t=>{const h=(((t%1440)+1440)%1440)/60,g=(m,w)=>Math.exp(-0.5*Math.pow((h-m)/w,2));
+  return .38+.30*g(7.5,1.6)+.18*g(12.5,1.8)+.34*g(19.5,2.0)};
+const SECT=[
+ {id:'A1',name:'Centro',base:150,p:31.2,pFix:31.2,conn:5210,sensor:'SNS-8810',team:'centro',bat:92,fw:'v2.4',rssi:-61},
+ {id:'A2',name:'Vila Nova',base:110,p:13.6,pFix:27.5,conn:3980,sensor:'SNS-8814',team:'centro',bat:88,fw:'v2.4',rssi:-66},
+ {id:'B1',name:'Jardim das Flores',base:135,p:28.4,pFix:28.4,conn:4460,sensor:'SNS-8820',team:'leste',bat:81,fw:'v2.4',rssi:-64},
+ {id:'B2',name:'Mooca',base:128,p:26.1,pFix:26.1,conn:4120,sensor:'SNS-8821',team:'leste',bat:92,fw:'v2.4',rssi:-58},
+ {id:'C1',name:'Distrito Industrial',base:210,p:43.4,pFix:33.0,conn:640,sensor:'SNS-8832',team:'plantao',bat:76,fw:'v2.3',rssi:-70},
+ {id:'C2',name:'Parque Alvorada',base:95,p:34.0,pFix:34.0,conn:3120,sensor:'SNS-8838',team:'plantao',bat:14,fw:'v2.3',rssi:-77}
+];
+let S=null;
+
+function stepSector(sec,t,r){
+  const d=demand(t), exp=sec.base*d;
+  let leak=0;
+  if(sec.leak>0&&sec.leakT0!=null&&t>=sec.leakT0) leak=sec.leak*Math.min(1,(t-sec.leakT0+1)/3);
+  sec.pExtra+=(sec.pTarget-sec.pExtra)*.35;
+  let flow,press;
+  if(sec.valve){flow=1.4+r()*.8;press=1.5+r()*.6;leak=0}
+  else{flow=exp+leak+gauss(r)*SIGMA;press=sec.p+(.55-d)*9+sec.pExtra-leak*.05+gauss(r)*.35}
+  sec.t.push(t);sec.flow.push(flow);sec.ex.push(exp);sec.press.push(press);sec.lk.push(leak);
+  if(sec.t.length>N){['t','flow','ex','press','lk'].forEach(k=>sec[k].shift())}
+  sec.leakNow=leak;
+}
+function newSector(def){return Object.assign({},def,{t:[],flow:[],ex:[],press:[],lk:[],leak:0,leakT0:null,leakNow:0,valve:false,valveT:null,pExtra:0,pTarget:0,z:0,resid:0,pMean:def.p})}
+function lastMean(arr,k){let s=0;for(let i=1;i<=k;i++)s+=arr[arr.length-i];return s/k}
+function sectorStatus(sec){
+  let worst=null;
+  S.alerts.forEach(a=>{if(a.sector===sec.id&&a.status!=='resolvido'){if(!worst||SEVR[a.sev]>SEVR[worst])worst=a.sev}});
+  return worst;
+}
+function openAlert(secId,type){return S.alerts.find(a=>a.sector===secId&&a.type===type&&a.status!=='resolvido')}
+function log(a,text){a.log.push({t:S.t,text});a.ver++;S.ver++}
+function addAlert(o){
+  const a=Object.assign({id:'AL-'+(++S.alertSeq),status:'aberto',ver:0,log:[],osId:null,conf:90,lossM3:0,leakLs:0,createdT:S.t,seen:false},o);
+  S.alerts.unshift(a);S.ver++;return a;
+}
+function createLeakAlert(sec,silent){
+  const est=Math.max(sec.resid,3);
+  const sev=est>=20?'Crítica':est>=12?'Alta':'Média';
+  let loss=0;for(let i=0;i<sec.t.length;i++){if(sec.t[i]>=sec.leakT0)loss+=sec.lk[i]*60/1000}
+  const a=addAlert({type:'vazamento',sector:sec.id,sev,startT:sec.leakT0,leakLs:est,lossM3:loss,conf:clamp(Math.round(100*(1-Math.exp(-.45*Math.max(sec.z,0)))),50,99)});
+  a.log.push({t:sec.leakT0,text:'Início provável da fuga estimado pelo modelo.'});
+  a.log.push({t:S.t,text:`Anomalia detectada no ${sec.sensor}. Severidade ${sev}.`});
+  if(!silent){toast(`Alerta ${sev}: possível vazamento no Setor ${sec.id}`,'crit');pushPhone(sec.id,a)}
+  return a;
+}
+function createPressAlert(sec,band,p,silent,startT){
+  const high=band.side==='alta';
+  const a=addAlert({type:'pressao',sector:sec.id,sev:band.sev,band:band.name+(band.side?' ('+band.side+')':''),pNow:p,high,startT:startT??S.t,conf:97});
+  a.log.push({t:a.startT,text:`Pressão média fora da faixa normal: ${fmt(p,1)} mca.`});
+  if(!silent)toast(`Alerta ${band.sev}: pressão ${high?'elevada':'baixa'} no Setor ${sec.id}`,'crit');
+  return a;
+}
+function init(){
+  const d=new Date(), t0=d.getHours()*60+d.getMinutes();
+  S={t:t0,ver:1,alerts:[],os:[],alertSeq:2046,osSeq:416,sel:'B2',view:'painel',openId:null,
+     ui:{hover:{},form:null,confirm:null,os:{team:null,prio:'Alta',note:''},filter:'todos',win:180,appTab:'inicio',unread:1,pushT:null,anTab:'Semana'},
+     sectors:{}};
+  const r=mulberry(20260);
+  SECT.forEach(def=>{
+    const s=newSector(def);S.sectors[def.id]=s;
+    if(def.id==='B2'){s.leak=14;s.leakT0=t0-22}
+    for(let i=N-1;i>=0;i--)stepSector(s,t0-i,r);
+  });
+  // alertas iniciais
+  const b2=S.sectors.B2;b2.resid=lastMean(b2.flow.map((v,i)=>v-b2.ex[i]),3);b2.z=b2.resid/SIGMA;
+  const al=createLeakAlert(b2,true);al.conf=94;
+  const c1=S.sectors.C1;const a1=createPressAlert(c1,bandOf(43.4),43.4,true,t0-134);
+  const a2=S.sectors.A2;const a3=createPressAlert(a2,bandOf(13.6),13.6,true,t0-47);
+  // histórico resolvido de exemplo
+  S.alerts.push({id:'AL-2044',type:'vazamento',sector:'B1',sev:'Média',status:'resolvido',ver:0,osId:'OS-0414',conf:91,lossM3:6.2,leakLs:9,createdT:t0-1580,startT:t0-1600,resolvedT:t0-1500,log:[{t:t0-1600,text:'Início provável da fuga.'},{t:t0-1580,text:'Anomalia detectada.'},{t:t0-1500,text:'Incidente resolvido após reparo.'}],seen:true});
+  S.alerts.push({id:'AL-2043',type:'pressao',sector:'C2',sev:'Média',status:'resolvido',ver:0,osId:null,conf:97,lossM3:0,band:'Preocupação média (alta)',pNow:41.8,high:true,createdT:t0-2910,startT:t0-2910,resolvedT:t0-2880,log:[{t:t0-2910,text:'Pressão média de 41,8 mca.'},{t:t0-2880,text:'Pressão normalizada automaticamente.'}],seen:true});
+  S.os.push({id:'OS-0414',alertId:'AL-2044',sector:'B1',team:'leste',prio:'Média',note:'Reparo de junta na rede secundária.',step:4,times:[t0-1575,t0-1570,t0-1555,t0-1530,t0-1505],wait:0});
+  S.os.push({id:'OS-0415',alertId:null,sector:'A1',team:'centro',prio:'Baixa',note:'Troca de hidrômetro com leitura instável.',step:4,times:[t0-2400,t0-2395,t0-2380,t0-2350,t0-2320],wait:0});
+  home_init();
+}
+
+/* ============ residência (app) ============ */
+function home_init(){
+  const t=S.t,h=Math.floor(t/60%24),m=t%60;
+  const avgRate=hh=>20*demand(hh*60+30)/.55;
+  const avg=[];for(let i=0;i<24;i++)avg.push(avgRate(i));
+  const r=mulberry(77);
+  let today=[];for(let i=0;i<h;i++)today.push(avg[i]*.88*(1+(r()-.5)*.1));
+  today.push(avg[h]*.88*(m/60));
+  const tot=today.reduce((a,b)=>a+b,0),k=182/tot;today=today.map(v=>v*k);
+  S.home={avg,today,leak:false,leakT0:null,valve:false,alert:null,ticks:0,chamado:null,extra:0};
+}
+function home_tick(){
+  const H=S.home,h=Math.floor(S.t/60%24);
+  while(H.today.length<=h)H.today.push(0);
+  const base=H.avg[h]*.88;
+  const rate=H.valve?0:base+(H.leak?18*Math.min(1,H.ticks/3):0);
+  if(H.leak&&!H.valve)H.ticks++;
+  H.today[h]+=rate/60;
+  if(H.leak&&!H.valve&&!H.alert&&H.ticks>=4){
+    H.alert={id:'AI-'+(S.alertSeq+1),sev:'Alta',t:S.t,conf:94,loss:0,status:'aberto',log:[{t:H.leakT0,text:'Consumo fora do padrão iniciou.'},{t:S.t,text:'Anomalia detectada pela IA no hidrômetro SNS-8821.'}]};
+    S.ui.unread++;toast('Alerta de anomalia na residência (app do cliente)','crit');
+    pushPhone('home',H.alert);S.ver++;
+  }
+  if(H.alert&&H.alert.status==='aberto'&&!H.valve)H.alert.loss+=18/60;
+}
+function homeTotals(){
+  const H=S.home,tot=H.today.reduce((a,b)=>a+b,0);
+  const h=Math.floor(S.t/60%24),m=S.t%60;let avgSoFar=0;
+  for(let i=0;i<h;i++)avgSoFar+=H.avg[i];avgSoFar+=H.avg[h]*(m/60);
+  return {tot,pct:Math.round((tot/avgSoFar-1)*100)};
+}
+
+/* ============ motor ============ */
+function tick(){
+  S.t+=1;
+  const r=Math.random;
+  Object.values(S.sectors).forEach(sec=>{
+    stepSector(sec,S.t,r);
+    // acumula perda nos alertas abertos
+    const a=openAlert(sec.id,'vazamento');
+    if(a)a.lossM3+=sec.leakNow*60/1000;
+    // detecção de vazamento
+    if(!sec.valve&&!(sec.quiet>S.t)){
+      const resid=lastMean(sec.flow.map((v,i)=>v-sec.ex[i]).slice(-5),5);
+      sec.resid=resid;sec.z=resid/SIGMA;
+      const est=lastMean(sec.flow.slice(-3),3)-lastMean(sec.ex.slice(-3),3);
+      const open=openAlert(sec.id,'vazamento');
+      if(!open&&sec.z>=4.2&&sec.leak>0){createLeakAlert(sec,false)}
+      else if(open&&open.status!=='reparo-concluido'){
+        const nc=clamp(Math.round(100*(1-Math.exp(-.45*Math.max(sec.z,0)))),50,99);
+        open.conf=Math.round(open.conf*.7+nc*.3);open.leakLs=Math.max(est,0);
+        const sev=est>=20?'Crítica':est>=12?'Alta':'Média';
+        if(SEVR[sev]>SEVR[open.sev]){open.sev=sev;log(open,`Severidade elevada para ${sev}.`)}
+      }
+    }
+    // pressão
+    if(!sec.valve)sec.pMean=lastMean(sec.press,3);
+    if(!sec.valve&&!(sec.quiet>S.t)){
+      const p=lastMean(sec.press,3);sec.pMean=p;
+      const band=bandOf(p),open=openAlert(sec.id,'pressao');
+      if(!open&&band.sev){const a=createPressAlert(sec,band,p,false);a.seen=false}
+      else if(open){
+        open.pNow=p;
+        if(p>=16&&p<=39){open.status='resolvido';open.resolvedT=S.t;log(open,'Pressão normalizada automaticamente.');toast(`Pressão normalizada no Setor ${sec.id}`,'ok')}
+      }
+    }
+  });
+  // ordens de serviço
+  S.os.forEach(o=>{
+    if(o.step>=4)return;
+    o.wait--;
+    if(o.wait<=0){
+      o.step++;o.times[o.step]=S.t;o.wait=3+Math.floor(Math.random()*3);
+      const a=S.alerts.find(x=>x.id===o.alertId);const sec=S.sectors[o.sector];
+      if(a)log(a,`${o.id}: ${OS_STEPS[o.step].toLowerCase()} (${TEAMS[o.team]}).`);
+      if(o.step<4)toast(`${o.id} · ${OS_STEPS[o.step]} · Setor ${o.sector}`);
+      else{
+        if(sec){
+          if(a&&a.type==='vazamento'){sec.leak=0}
+          if(a&&a.type==='pressao'){sec.p=sec.pFix;sec.pTarget=0}
+          if(sec.valve){sec.valve=false;sec.valveT=null;sec.quiet=S.t+8;if(a)log(a,'Registro reaberto após o reparo.')}
+        }
+        if(a){a.status='reparo-concluido';log(a,'Reparo concluído. Valide a telemetria e marque como resolvido.')}
+        toast(`${o.id} concluída no Setor ${o.sector}. Valide e resolva o alerta.`,'ok');
+      }
+      S.ver++;
+    }
+  });
+  home_tick();
+}
+
+/* ============ ações ============ */
+function toast(msg,kind=''){
+  const el=document.createElement('div');el.className='toast '+kind;
+  el.innerHTML=`${ic(kind==='crit'?'alert':kind==='ok'?'check':'bell')}<span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el);setTimeout(()=>el.remove(),5200);
+  while($('#toasts').children.length>3)$('#toasts').firstChild.remove();
+}
+function closeValve(a){
+  const sec=S.sectors[a.sector];if(sec.valve)return;
+  sec.valve=true;sec.valveT=S.t;
+  log(a,`Registro remoto do Setor ${sec.id} fechado. Perda deixa de crescer.`);
+  toast(`Registro do Setor ${sec.id} fechado. Abastecimento do setor interrompido.`,'ok');
+  S.ui.confirm=null;
+}
+function openValve(a){
+  const sec=S.sectors[a.sector];sec.valve=false;sec.valveT=null;sec.quiet=S.t+8;
+  log(a,`Registro do Setor ${sec.id} reaberto.`);toast(`Registro do Setor ${sec.id} reaberto`);
+}
+function sendOS(a){
+  const sec=S.sectors[a.sector],f=S.ui.os;
+  const team=f.team||sec.team;
+  const o={id:'OS-0'+(++S.osSeq),alertId:a.id,sector:a.sector,team,prio:f.prio,note:f.note.trim(),step:0,times:[S.t],wait:3};
+  S.os.unshift(o);a.osId=o.id;a.status='em-atendimento';
+  log(a,`Ordem ${o.id} enviada para ${TEAMS[team]} (prioridade ${f.prio}). Notificação push entregue.`);
+  toast(`Notificação enviada: ${TEAMS[team]} recebeu a ${o.id}`,'ok');
+  S.ui.form=null;S.ui.os={team:null,prio:'Alta',note:''};
+}
+function canResolve(a){
+  const sec=S.sectors[a.sector];
+  if(a.status==='reparo-concluido')return true;
+  if(a.type==='vazamento')return sec.leak===0&&!sec.valve;
+  return false;
+}
+function resolve(a){a.status='resolvido';a.resolvedT=S.t;log(a,'Incidente marcado como resolvido pelo operador.');toast(`Alerta ${a.id} resolvido`,'ok');closeDrawer()}
+function simLeak(id){
+  const sec=S.sectors[id];if(sec.leak>0){toast(`O Setor ${id} já tem um vazamento em andamento`);return}
+  if(sec.valve){toast(`O Setor ${id} está isolado`);return}
+  sec.leak=16;sec.leakT0=S.t;toast(`Vazamento de 16 L/s iniciado no Setor ${id}. A IA leva cerca de 10 s para detectar.`);S.ver++;
+}
+function simPress(id){
+  const sec=S.sectors[id];if(sec.valve){toast(`O Setor ${id} está isolado`);return}
+  sec.pTarget=Math.max(sec.pTarget,22);toast(`Falha na VRP do Setor ${id}. A pressão vai subir.`);
+}
+function simHome(){
+  const H=S.home;if(H.leak){toast('A residência já tem um vazamento em andamento');return}
+  H.leak=true;H.leakT0=S.t;H.ticks=0;H.valve=false;H.alert=null;H.chamado=null;
+  toast('Vazamento de 18 L/h iniciado na residência. Abra o app do cliente.');
+}
+
+/* ============ gráficos ============ */
+function niceTicks(lo,hi,n){
+  const span=hi-lo,step0=span/n,mag=Math.pow(10,Math.floor(Math.log10(step0))),f=step0/mag;
+  const step=(f<1.5?1:f<3?2:f<7?5:10)*mag;
+  const a=Math.floor(lo/step)*step,b=Math.ceil(hi/step)*step,ticks=[];
+  for(let v=a;v<=b+1e-9;v+=step)ticks.push(v);
+  return {ticks,lo:a,hi:b};
+}
+function xTicks(tt,x,count){
+  const n=tt.length,out=[];
+  for(let k=0;k<=count;k++){const i=Math.round((n-1)*k/count);out.push({x:x(i),l:hm(tt[i])})}
+  return out;
+}
+function chartFlow(sec,n,key){
+  const W=640,H=240,PL=46,PR=14,PT=16,PB=28;
+  const from=sec.t.length-n,f=sec.flow.slice(from),e=sec.ex.slice(from),tt=sec.t.slice(from);
+  const nt=niceTicks(Math.min(0,...f,...e.map(v=>v-2*SIGMA)),Math.max(...f,...e.map(v=>v+2*SIGMA))*1.04,4);
+  const x=i=>PL+(W-PL-PR)*i/(n-1), y=v=>PT+(H-PT-PB)*(1-(v-nt.lo)/(nt.hi-nt.lo));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vazão medida e esperada do Setor ${sec.id}">`;
+  nt.ticks.forEach(v=>{s+=`<line class="gl" x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${PL-8}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`});
+  xTicks(tt,x,4).forEach(k=>{s+=`<text class="ax" x="${k.x}" y="${H-8}" text-anchor="middle">${k.l}</text>`});
+  s+=`<text class="ax" x="4" y="10">L/s</text>`;
+  // faixa esperada
+  let up='',lo='';e.forEach((v,i)=>{up+=`${i?'L':'M'}${x(i).toFixed(1)} ${y(v+2*SIGMA).toFixed(1)}`});
+  for(let i=n-1;i>=0;i--)lo+=`L${x(i).toFixed(1)} ${y(e[i]-2*SIGMA).toFixed(1)}`;
+  s+=`<path d="${up}${lo}Z" fill="var(--accent)" opacity=".13"/>`;
+  s+=`<path d="${e.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  // anomalia
+  const runs=[];let st=-1;
+  for(let i=0;i<=n;i++){const an=i<n&&(f[i]-e[i])>2.8*SIGMA;if(an&&st<0)st=i;if(!an&&st>=0){if(i-st>=3)runs.push([st,i-1]);st=-1}}
+  runs.forEach(([a,b])=>{
+    let area=`M${x(a).toFixed(1)} ${y(e[a]).toFixed(1)}`;
+    for(let i=a;i<=b;i++)area+=`L${x(i).toFixed(1)} ${y(f[i]).toFixed(1)}`;
+    for(let i=b;i>=a;i--)area+=`L${x(i).toFixed(1)} ${y(e[i]).toFixed(1)}`;
+    s+=`<path d="${area}Z" fill="var(--crit-f)" opacity=".22"/>`;
+  });
+  s+=`<path d="${f.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>`;
+  runs.forEach(([a,b])=>{
+    s+=`<path d="${f.slice(a,b+1).map((v,i)=>`${i?'L':'M'}${x(a+i).toFixed(1)} ${y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--crit-f)" stroke-width="3" stroke-linejoin="round"/>`;
+  });
+  const lastRun=runs[runs.length-1];
+  if(lastRun){
+    const a=lastRun[0],cx=x(a),cy=y(f[a]),right=cx>W*.62;
+    s+=`<circle cx="${cx}" cy="${cy}" r="11" fill="var(--crit-f)" opacity=".22"/><circle cx="${cx}" cy="${cy}" r="5.5" fill="var(--crit-f)" stroke="var(--surface)" stroke-width="2"/>`;
+    s+=`<text class="lbl" x="${right?cx-12:cx+12}" y="${PT+10}" text-anchor="${right?'end':'start'}" fill="var(--crit)">Início da anomalia ${hm(tt[a])}</text>`;
+    s+=`<line x1="${cx}" x2="${cx}" y1="${PT+14}" y2="${cy-12}" stroke="var(--crit-f)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  }
+  if(sec.valveT!=null){
+    const i=tt.indexOf(sec.valveT);
+    if(i>=0){s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${PT}" y2="${H-PB}" stroke="var(--ok-f)" stroke-width="1.5" stroke-dasharray="4 3"/><text class="lbl" x="${x(i)+6}" y="${H-PB-8}" fill="var(--ok)">Registro fechado</text>`}
+  }
+  s+=`<circle cx="${x(n-1)}" cy="${y(f[n-1])}" r="4" fill="var(--ink)"/>`;
+  const hv=S.ui.hover[key];
+  if(hv!=null){
+    const i=clamp(Math.round(hv*(n-1)),0,n-1),cx=x(i),right=cx>W*.6;
+    s+=`<line x1="${cx}" x2="${cx}" y1="${PT}" y2="${H-PB}" stroke="var(--muted)" stroke-width="1"/><circle cx="${cx}" cy="${y(f[i])}" r="4.5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>`;
+    s+=`<g transform="translate(${right?cx-132:cx+10},${PT+2})"><rect width="122" height="52" rx="8" fill="var(--surface)" stroke="var(--line)"/><text class="ax" x="10" y="16">${hm(tt[i])}</text><text x="10" y="33" font-family="var(--mono)" font-size="12" font-weight="600" fill="var(--ink)">Medido ${fmt(f[i],1)} L/s</text><text class="ax" x="10" y="46">Esperado ${fmt(e[i],1)} L/s</text></g>`;
+  }
+  return s+'</svg>';
+}
+const ZONES=[[0,5,'crit'],[5,10,'high'],[10,15,'med'],[15,40,'ok'],[40,50,'med'],[50,60,'high'],[60,70,'crit']];
+function chartPress(sec,n,key){
+  const W=480,H=240,PL=40,PR=78,PT=12,PB=28;
+  const from=sec.t.length-n,p=sec.press.slice(from),tt=sec.t.slice(from);
+  const x=i=>PL+(W-PL-PR)*i/(n-1),y=v=>PT+(H-PT-PB)*(1-v/70);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pressão do Setor ${sec.id} com faixas de alerta">`;
+  ZONES.forEach(([a,b,c])=>{s+=`<rect x="${PL}" y="${y(b)}" width="${W-PL-PR}" height="${y(a)-y(b)}" fill="var(--${c}-f)" opacity="${c==='ok'?.12:.2}"/>`});
+  [0,10,20,30,40,50,60,70].forEach(v=>{s+=`<text class="ax" x="${PL-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`});
+  s+=`<text class="ax" x="4" y="10">mca</text>`;
+  [[10,'NBR 10'],[50,'NBR 50']].forEach(([v,l])=>{s+=`<line x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/><text class="ax" x="${W-PR+6}" y="${y(v)+4}">${l}</text>`});
+  [[2.5,'Perigo'],[27.5,'Normal'],[65,'Perigo']].forEach(([v,l])=>{s+=`<text class="ax" x="${W-PR+6}" y="${y(v)+4}" opacity=".85">${l}</text>`});
+  xTicks(tt,x,4).forEach(k=>{s+=`<text class="ax" x="${k.x}" y="${H-8}" text-anchor="middle">${k.l}</text>`});
+  s+=`<path d="${p.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(clamp(v,0,70)).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+  s+=`<circle cx="${x(n-1)}" cy="${y(clamp(p[n-1],0,70))}" r="4.5" fill="var(--ink)"/>`;
+  const hv=S.ui.hover[key];
+  if(hv!=null){const i=clamp(Math.round(hv*(n-1)),0,n-1),cx=x(i),right=cx>W*.55;
+    s+=`<line x1="${cx}" x2="${cx}" y1="${PT}" y2="${H-PB}" stroke="var(--muted)"/><circle cx="${cx}" cy="${y(clamp(p[i],0,70))}" r="4.5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>`;
+    s+=`<g transform="translate(${right?cx-120:cx+10},${PT+2})"><rect width="110" height="52" rx="8" fill="var(--surface)" stroke="var(--line)"/><text class="ax" x="10" y="16">${hm(tt[i])}</text><text x="10" y="33" font-family="var(--mono)" font-size="12" font-weight="600" fill="var(--ink)">${fmt(p[i],1)} mca</text><text class="ax" x="10" y="46">${bandOf(p[i]).name}</text></g>`}
+  return s+'</svg>';
+}
+function drawChart(el){
+  const sec=S.sectors[el.dataset.sec],n=Math.min(+el.dataset.n,sec.t.length),key=el.dataset.key;
+  el.innerHTML=el.dataset.kind==='flow'?chartFlow(sec,n,key):chartPress(sec,n,key);
+}
+function chartBox(kind,key,secId,n){return `<div class="chart" data-kind="${kind}" data-key="${key}" data-sec="${secId}" data-n="${n}"></div>`}
+function bindCharts(root){
+  $$('.chart',root).forEach(el=>{
+    if(el._b)return;el._b=1;
+    const mv=ev=>{const fl=el.dataset.kind==='flow',r=el.getBoundingClientRect(),W=fl?640:480,PL=fl?46:40,PR=fl?14:78;
+      const sx=(ev.clientX-r.left)/r.width*W;S.ui.hover[el.dataset.key]=clamp((sx-PL)/(W-PL-PR),0,1);drawChart(el)};
+    el.addEventListener('pointermove',mv);el.addEventListener('pointerdown',mv);
+    el.addEventListener('pointerleave',()=>{delete S.ui.hover[el.dataset.key];drawChart(el)});
+  });
+}
+function refreshCharts(root=document){$$('.chart',root).forEach(drawChart);bindCharts(root)}
+
+/* ============ vistas ============ */
+const VIEWS={
+ painel:{t:'Visão geral da rede',nav:'Visão geral',ic:'map'},
+ alertas:{t:'Alertas da IA',nav:'Alertas',ic:'alert'},
+ ordens:{t:'Ordens de serviço',nav:'Ordens',ic:'tool'},
+ sensores:{t:'Sensores IoT',nav:'Sensores',ic:'chip'},
+ app:{t:'App do cliente',nav:'App',ic:'home'}
+};
+function openCount(){return S.alerts.filter(a=>a.status!=='resolvido').length}
+function renderNav(){
+  const items=['painel','alertas','ordens','sensores'];
+  $('#nav').innerHTML=items.map(k=>`<a href="#${k}" ${S.view===k?'aria-current="page"':''}>${ic(VIEWS[k].ic)}<span>${VIEWS[k].nav}</span>${k==='alertas'&&openCount()?`<span class="count">${openCount()}</span>`:''}</a>`).join('');
+  $('#sw-painel').toggleAttribute('aria-current',S.view!=='app');$('#sw-painel').setAttribute('aria-current',S.view!=='app'?'page':'false');
+  $('#sw-app').setAttribute('aria-current',S.view==='app'?'page':'false');
+  $('#shell').classList.toggle('on-app',S.view==='app');
+}
+function sevChip(sev){return `<span class="chip s-${SEVC[sev]}"><i></i>${sev}</span>`}
+function statusChip(a){
+  const m={aberto:['Aberto','crit'],'em-atendimento':['Em atendimento','low'],'reparo-concluido':['Reparo concluído','ok'],resolvido:['Resolvido','ok']}[a.status];
+  return `<span class="chip s-${m[1]}">${m[0]}</span>`;
+}
+function alertTitle(a){
+  const s=S.sectors[a.sector];
+  return a.type==='vazamento'?`Possível vazamento no Setor ${a.sector}`:`Pressão ${a.high?'elevada':'baixa'} no Setor ${a.sector}`;
+}
+function ago(t){const m=Math.max(0,Math.round(S.t-t));return m<1?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.floor(m/60)} h ${m%60?String(m%60).padStart(2,'0')+' min':''}`:`há ${Math.floor(m/1440)} d`}
+function alertItem(a){
+  const c=SEVC[a.sev];
+  return `<li><button class="aitem" data-alert="${a.id}"><span class="ai-ic s-${c}">${ic(a.type==='vazamento'?'drop':'chart')}</span>
+  <span style="min-width:0"><b>${alertTitle(a)}</b><span class="m">${ago(a.startT??a.createdT)} · ${a.type==='vazamento'?`IA ${a.conf}% · +${fmt(a.leakLs,0)} L/s`:`${fmt(a.pNow,1)} mca · ${a.band}`}</span></span>
+  <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${sevChip(a.sev)}${statusChip(a)}</span></button></li>`;
+}
+function sortedAlerts(list){return list.slice().sort((a,b)=>SEVR[b.sev]-SEVR[a.sev]||b.createdT-a.createdT)}
+
+function kpiVals(){
+  const secs=Object.values(S.sectors);
+  const flow=secs.reduce((s,x)=>s+x.flow[x.flow.length-1],0);
+  const leak=secs.reduce((s,x)=>s+(x.valve?0:Math.max(x.leakNow,0)),0);
+  const press=secs.filter(x=>!x.valve).reduce((s,x)=>s+x.pMean,0)/Math.max(1,secs.filter(x=>!x.valve).length);
+  const open=S.alerts.filter(a=>a.status!=='resolvido');
+  const by={Crítica:0,Alta:0,Média:0,Baixa:0};open.forEach(a=>by[a.sev]++);
+  return {flow,leak,loss:flow>0?leak/flow*100:0,press,open,by};
+}
+function renderOverview(){
+  const v=$('#view');
+  v.innerHTML=`
+  <div class="kpis" id="kpis"></div>
+  <div class="grid-ov">
+    <div class="stack">
+      <section class="card"><div class="card-h"><h2>Mapa da rede</h2><span class="hint">Toque em um setor para ver a telemetria</span></div>
+        <div class="map" id="map"></div>
+        <div class="legend"><span><i style="background:var(--ok-f)"></i>Normal</span><span><i style="background:var(--med-f)"></i>Preocupação média</span><span><i style="background:var(--high-f)"></i>Alta preocupação</span><span><i style="background:var(--crit-f)"></i>Perigo</span><span><i style="background:var(--muted)"></i>Registro fechado</span></div>
+      </section>
+      <section class="card"><div class="card-h"><h2 id="flow-t"></h2><div class="tabs" id="sectabs" role="group" aria-label="Setor"></div></div>
+        <div id="flow-c"></div>
+        <div class="legend"><span><i style="background:var(--ink)"></i>Vazão medida</span><span><i style="background:var(--accent)"></i>Linha de base esperada (±2σ)</span><span><i style="background:var(--crit-f)"></i>Anomalia detectada</span></div>
+      </section>
+    </div>
+    <div class="stack">
+      <section class="card"><div class="card-h"><h2>Alertas ativos</h2><a class="btn sm" href="#alertas">Ver todos</a></div><ul class="alist" id="ov-alerts"></ul></section>
+      <section class="card"><div class="card-h"><h2>Pressão do setor</h2><span class="hint">Faixas da NBR 12218</span></div>
+        <div id="press-c"></div>
+        <p class="notice" id="press-n" style="margin-top:8px"></p>
+      </section>
+    </div>
+  </div>`;
+  $('#sectabs').innerHTML=SECT.map(s=>`<button data-sec="${s.id}" aria-pressed="${S.sel===s.id}">${s.id}</button>`).join('');
+  buildMap();updateOverview(true);
+}
+function bandColor(p){const b=bandOf(p);return b.sev==='Crítica'?'crit':b.sev==='Alta'?'high':b.sev==='Média'?'med':'ok'}
+const POS={A1:[190,30],B1:[400,30],C1:[610,30],A2:[190,250],B2:[400,250],C2:[610,250]};
+function buildMap(){
+  let s=`<svg viewBox="0 0 820 430" role="group" aria-label="Mapa esquemático da rede de distribuição">
+  <defs><pattern id="streets" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 11h22M11 0v22" stroke="var(--line-2)" stroke-width="1" fill="none"/></pattern></defs>`;
+  // reservatório e tronco
+  s+=`<rect x="18" y="170" width="92" height="90" rx="14" fill="var(--brand)"/><path d="M40 205c8-6 14 6 22 0s14 6 22 0M40 224c8-6 14 6 22 0s14 6 22 0" stroke="#7CC7FF" stroke-width="2.5" fill="none" stroke-linecap="round"/><text x="64" y="190" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" font-family="var(--sans)">R-01</text><text x="64" y="248" text-anchor="middle" font-size="9.5" fill="#BFDDF7" font-family="var(--sans)">Reservatório</text>`;
+  s+=`<line x1="110" y1="215" x2="800" y2="215" stroke="var(--pipe)" stroke-width="7" stroke-linecap="round"/>`;
+  s+=`<text x="132" y="204" class="sl" font-size="10.5" fill="var(--muted)" font-family="var(--sans)">Adutora principal</text>`;
+  SECT.forEach(d=>{
+    const [px,py]=POS[d.id],cx=px+95,top=py<100;
+    const sy=top?180:250;
+    s+=`<g class="sector" id="sec-${d.id}" data-sec="${d.id}" role="button" tabindex="0" aria-label="Setor ${d.id} ${d.name}">
+      <line class="stub" x1="${cx}" x2="${cx}" y1="215" y2="${sy}" stroke-width="6" stroke-linecap="round"/>
+      <rect class="tile" x="${px}" y="${py}" width="190" height="150" rx="16"/>
+      <rect x="${px+1}" y="${py+1}" width="188" height="148" rx="15" fill="url(#streets)" opacity=".7" pointer-events="none"/>
+      <text class="sid" x="${px+16}" y="${py+36}">${d.id}</text>
+      <text class="snm" x="${px+16}" y="${py+54}">${d.name}</text>
+      <text class="sv" id="mf-${d.id}" x="${px+16}" y="${py+96}"></text><text class="sl" x="${px+16}" y="${py+110}">vazão</text>
+      <text class="sv" id="mp-${d.id}" x="${px+104}" y="${py+96}"></text><text class="sl" x="${px+104}" y="${py+110}">pressão</text>
+      <text class="sl" id="mc-${d.id}" x="${px+16}" y="${py+136}"></text>
+      <g id="ms-${d.id}"></g>
+      <circle class="pulse" id="mr-${d.id}" cx="${cx}" cy="${sy}" r="9" fill="var(--crit-f)" />
+      <circle id="mn-${d.id}" cx="${cx}" cy="${sy}" r="8" stroke="var(--surface)" stroke-width="3"/>
+    </g>`;
+  });
+  $('#map').innerHTML=s+'</svg>';
+}
+function updateMap(){
+  SECT.forEach(d=>{
+    const sec=S.sectors[d.id],[px,py]=POS[d.id];
+    const f=sec.flow[sec.flow.length-1],p=sec.pMean;
+    const col=sec.valve?'var(--muted)':`var(--${bandColor(p)}-f)`;
+    const st=sectorStatus(sec);
+    $('#mf-'+d.id).textContent=fmt(f,0)+' L/s';
+    $('#mp-'+d.id).textContent=sec.valve?'0,0 mca':fmt(p,1)+' mca';
+    $('#mp-'+d.id).style.fill=sec.valve?'var(--muted)':`var(--${bandColor(p)})`;
+    $('#mn-'+d.id).setAttribute('fill',col);
+    const stub=$('#sec-'+d.id+' .stub');stub.setAttribute('stroke',st?`var(--${SEVC[st]}-f)`:'var(--pipe)');
+    stub.setAttribute('stroke-dasharray',sec.valve?'2 7':'');
+    $('#mr-'+d.id).classList.toggle('on',!!(sec.leak>0&&!sec.valve&&openAlert(d.id,'vazamento')));
+    $('#mc-'+d.id).textContent=sec.valve?'Registro fechado':`${fmt(sec.conn)} ligações`;
+    $('#ms-'+d.id).innerHTML=st?`<rect x="${px+190-16-(SEVC[st]==='crit'?66:SEVC[st]==='high'?50:56)}" y="${py+16}" width="${SEVC[st]==='crit'?66:SEVC[st]==='high'?50:56}" height="20" rx="10" fill="var(--${SEVC[st]}-f)"/><text class="tag" x="${px+190-16-(SEVC[st]==='crit'?33:SEVC[st]==='high'?25:28)}" y="${py+30}" text-anchor="middle">${st.toUpperCase()}</text>`:'';
+    $('#sec-'+d.id).classList.toggle('sel',S.sel===d.id);
+  });
+}
+function updateOverview(force){
+  const k=kpiVals();
+  $('#kpis').innerHTML=`
+   <div class="card kpi"><span class="l">Vazão total da rede</span><span class="v">${fmt(k.flow,0)}<small>L/s</small></span><span class="d">Soma dos ${SECT.length} hidrômetros</span></div>
+   <div class="card kpi"><span class="l">Pressão média</span><span class="v">${fmt(k.press,1)}<small>mca</small></span><span class="d">Faixa normal da NBR: 10 a 50 mca</span></div>
+   <div class="card kpi ${k.loss>5?'warn':''}"><span class="l">Perdas estimadas agora</span><span class="v">${fmt(k.loss,1)}<small>%</small></span><span class="d">${fmt(k.leak,0)} L/s fugindo · meta 25% (IPD)</span></div>
+   <div class="card kpi"><span class="l">Alertas abertos</span><span class="v">${k.open.length}</span><span class="sev-row">${['Crítica','Alta','Média','Baixa'].filter(s=>k.by[s]).map(s=>`<span class="chip s-${SEVC[s]}">${k.by[s]} ${s.toLowerCase()}${k.by[s]>1&&s!=='Baixa'&&s!=='Média'?'s':''}</span>`).join('')||'<span class="d">Rede estável</span>'}</span></div>`;
+  updateMap();
+  const sec=S.sectors[S.sel];
+  $('#flow-t').textContent=`Vazão do Setor ${sec.id} · ${sec.name}`;
+  $$('#sectabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sec===S.sel)));
+  $('#flow-c').innerHTML=chartBox('flow','ov-flow',sec.id,S.ui.win);
+  $('#press-c').innerHTML=chartBox('press','ov-press',sec.id,S.ui.win);
+  const b=bandOf(sec.pMean);
+  $('#press-n').innerHTML=sec.valve?`Setor ${sec.id} isolado: sem pressão na rede.`:`Setor ${sec.id}: <b class="mono">${fmt(sec.pMean,1)} mca</b> (${fmt(sec.pMean*9.81,0)} kPa), faixa <b>${b.name}${b.side?' ('+b.side+')':''}</b>.`;
+  refreshCharts($('#view'));
+  const act=sortedAlerts(S.alerts.filter(a=>a.status!=='resolvido'));
+  if(force||S.lastAV!==S.ver||true)$('#ov-alerts').innerHTML=act.length?act.slice(0,5).map(alertItem).join(''):'<li class="empty">Nenhum alerta aberto. A IA segue monitorando a rede.</li>';
+}
+function renderAlertsView(){
+  const f=S.ui.filter;
+  $('#view').innerHTML=`<section class="card"><div class="card-h"><h2>Todos os alertas</h2>
+   <div class="tabs" role="group" aria-label="Filtro">${[['todos','Todos'],['abertos','Abertos'],['resolvidos','Resolvidos']].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${f===k}">${l}</button>`).join('')}</div></div>
+   <div class="tbl-wrap"><table><thead><tr><th>Alerta</th><th>Setor</th><th>Tipo</th><th>Severidade</th><th>IA</th><th>Status</th><th>Início</th></tr></thead><tbody id="atb"></tbody></table></div></section>`;
+  updateAlertsView();
+}
+function updateAlertsView(){
+  const f=S.ui.filter;let list=S.alerts;
+  if(f==='abertos')list=list.filter(a=>a.status!=='resolvido');if(f==='resolvidos')list=list.filter(a=>a.status==='resolvido');
+  list=sortedAlerts(list);
+  $('#atb').innerHTML=list.length?list.map(a=>`<tr class="click" tabindex="0" data-alert="${a.id}"><td><b>${a.id}</b></td><td>${a.sector} · ${S.sectors[a.sector].name}</td><td>${a.type==='vazamento'?'Vazamento':'Pressão'}</td><td>${sevChip(a.sev)}</td><td class="mono">${a.conf}%</td><td>${statusChip(a)}</td><td class="mono">${hm(a.startT??a.createdT)}</td></tr>`).join(''):`<tr><td colspan="7"><div class="empty">Nenhum alerta neste filtro.</div></td></tr>`;
+}
+function osCard(o){
+  const a=S.alerts.find(x=>x.id===o.alertId);
+  return `<section class="card"><div class="card-h"><div><h2>${o.id} · Setor ${o.sector} · ${S.sectors[o.sector].name}</h2><span class="hint">${TEAMS[o.team]} · prioridade ${o.prio}</span></div>${a?`<button class="btn sm" data-alert="${a.id}">Abrir alerta ${a.id}</button>`:''}</div>
+  ${o.note?`<p class="notice" style="margin-bottom:10px">${esc(o.note)}</p>`:''}
+  <div class="steps" style="display:grid">${OS_STEPS.map((n,i)=>`<div class="step ${i<=o.step?'on':''} ${i===o.step?'cur':''}"><i></i>${n}<small>${o.times[i]!=null?hm(o.times[i]):'--:--'}</small></div>`).join('')}</div></section>`;
+}
+function renderOrders(){$('#view').innerHTML=`<div class="stack" id="os-list"></div>`;updateOrders()}
+function updateOrders(){$('#os-list').innerHTML=S.os.length?S.os.map(osCard).join(''):'<div class="empty">Nenhuma ordem de serviço. Abra um alerta e envie à equipe de manutenção.</div>'}
+function renderSensors(){
+  $('#view').innerHTML=`<section class="card"><div class="card-h"><h2>Hidrômetros inteligentes pareados</h2><span class="hint">Vazão e pressão em tempo real</span></div><div class="tbl-wrap"><table><thead><tr><th>Sensor</th><th>Setor</th><th>Status</th><th>Vazão</th><th>Pressão</th><th>Bateria</th><th>Sinal</th><th>Firmware</th></tr></thead><tbody id="stb"></tbody></table></div></section>`;
+  updateSensors();
+}
+function updateSensors(){
+  $('#stb').innerHTML=SECT.map(d=>{const s=S.sectors[d.id],low=d.bat<20;
+    return `<tr class="click" tabindex="0" data-sec="${d.id}"><td class="mono"><b>${d.sensor}</b></td><td>${d.id} · ${d.name}</td><td>${low?'<span class="chip s-med"><i></i>Bateria baixa</span>':'<span class="chip s-ok"><i></i>Online</span>'}</td><td class="mono">${fmt(s.flow[s.flow.length-1],1)} L/s</td><td class="mono">${s.valve?'0,0':fmt(s.pMean,1)} mca</td><td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="width:70px"><i style="width:${d.bat}%;background:${low?'var(--high-f)':'var(--ok-f)'}"></i></div><span class="mono">${d.bat}%</span></div></td><td class="mono">${d.rssi} dBm</td><td class="mono">${d.fw}</td></tr>`}).join('');
+}
+
+/* ============ drawer de alerta ============ */
+function openDrawer(id){$('#drawer').innerHTML='';S.openId=id;S.ui.form=null;S.ui.confirm=null;const a=S.alerts.find(x=>x.id===id);if(a)S.sel=a.sector;renderDrawer();
+  $('#drawer').classList.add('on');$('#scrim').classList.add('on');$('#drawer').setAttribute('aria-hidden','false');setTimeout(()=>{const b=$('#dr-close');b&&b.focus()},50);
+  S.lastFocus=document.activeElement}
+function closeDrawer(){S.openId=null;$('#drawer').classList.remove('on');$('#scrim').classList.remove('on');$('#drawer').setAttribute('aria-hidden','true')}
+function renderDrawer(){
+  const a=S.alerts.find(x=>x.id===S.openId);if(!a)return;
+  const oldBody=$('#drawer .dr-body'),keepScroll=oldBody?oldBody.scrollTop:0;
+  const sec=S.sectors[a.sector],o=S.os.find(x=>x.id===a.osId),leak=a.type==='vazamento',done=a.status==='resolvido';
+  const f=S.ui.os,team=f.team||sec.team;
+  let acts='';
+  if(leak){
+    acts+=`<div class="act ${sec.valve?'done':''}"><span class="n">${sec.valve?ic('check'):'1'}</span><div><b>Fechar registro remoto</b><span class="m">${sec.valve?`Registro fechado às ${hm(sec.valveT)}. O setor está sem abastecimento.`:'Interrompe o fluxo na zona crítica e para a perda.'}</span></div>
+      ${done?'':sec.valve?`<button class="btn sm" data-act="valve-open">Reabrir</button>`:`<button class="btn sm primary" data-act="valve-ask">Executar</button>`}
+      ${S.ui.confirm==='valve'&&!sec.valve?`<div class="confirm"><span>Isto interrompe o abastecimento de ${fmt(sec.conn)} ligações do Setor ${sec.id}. Confirmar?</span><button class="btn sm danger" data-act="valve-yes">Fechar registro</button><button class="btn sm" data-act="valve-no">Cancelar</button></div>`:''}</div>`;
+  }
+  acts+=`<div class="act ${o?'done':''}"><span class="n">${o?ic('check'):leak?'2':'1'}</span><div><b>${o?`Ordem ${o.id} enviada`:leak?'Abrir ordem de serviço':'Enviar ajuste da VRP à equipe'}</b><span class="m">${o?`${TEAMS[o.team]} · prioridade ${o.prio}`:'Notifica a equipe de manutenção por push e e-mail.'}</span></div>
+    ${o||done?'':`<button class="btn sm ${S.ui.form==='os'?'':'primary'}" data-act="os-toggle">${S.ui.form==='os'?'Fechar':'Solicitar'}</button>`}
+    ${S.ui.form==='os'&&!o?`<form class="form" id="osform" novalidate>
+      <div class="row"><label>Equipe<select id="os-team">${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}" ${k===team?'selected':''}>${v}</option>`).join('')}</select></label>
+      <label>Prioridade<select id="os-prio">${['Crítica','Alta','Média','Baixa'].map(p=>`<option ${p===f.prio?'selected':''}>${p}</option>`).join('')}</select></label></div>
+      <label>Observações para a equipe<textarea id="os-note" rows="3" placeholder="Ex.: acesso pela rua lateral, registro na esquina com a Av. Paes de Barros.">${esc(f.note)}</textarea></label>
+      <button class="btn primary" type="submit">${ic('send')}Enviar notificação à equipe</button></form>`:''}
+    ${o?`<div class="steps">${OS_STEPS.map((n,i)=>`<div class="step ${i<=o.step?'on':''} ${i===o.step?'cur':''}"><i></i>${n}<small>${o.times[i]!=null?hm(o.times[i]):'--:--'}</small></div>`).join('')}</div>`:''}</div>`;
+  const cres=canResolve(a);
+  $('#drawer').innerHTML=`
+  <div class="dr-h"><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;flex-wrap:wrap">${sevChip(a.sev)}${statusChip(a)}</div><h2 id="dr-title">${alertTitle(a)}</h2><div class="notice">${a.id} · ${sec.name} · ${ago(a.startT??a.createdT)} · sensor ${sec.sensor}</div></div>
+    <button class="btn iconbtn" id="dr-close" aria-label="Fechar detalhes">${ic('x')}</button></div>
+  <div class="dr-body">
+    <div class="ia" id="dr-ia"></div>
+    <section class="card flat"><div class="card-h" style="margin-bottom:6px"><h2>${leak?'Vazão medida e esperada':'Pressão do setor'}</h2><span class="hint">${leak?'Linha de base do modelo (±2σ)':'Faixas da NBR 12218'}</span></div>
+      ${chartBox(leak?'flow':'press','dr-chart',sec.id,120)}</section>
+    <section><div class="card-h" style="margin-bottom:8px"><h2>Diagnóstico do algoritmo</h2></div><ul class="diag" id="dr-diag"></ul></section>
+    ${done?'':`<section><div class="card-h" style="margin-bottom:8px"><h2>Ações de mitigação</h2></div><div style="display:grid;gap:10px">${acts}</div></section>`}
+    <section><div class="card-h" style="margin-bottom:6px"><h2>Linha do tempo</h2></div><ul class="tl" id="dr-tl"></ul></section>
+  </div>
+  <div class="dr-f">${done?`<div class="hint-box">Incidente resolvido às ${hm(a.resolvedT)}.</div>`:`<button class="btn good" style="width:100%" data-act="resolve" ${cres?'':'disabled'}>${ic('check')}Marcar incidente como resolvido</button>${cres?'':`<p class="notice" style="margin-top:8px;text-align:center">Disponível quando o reparo for concluído e a telemetria voltar ao normal.</p>`}`}</div>`;
+  updateDrawerLive();refreshCharts($('#drawer'));
+  const nb=$('#drawer .dr-body');if(nb)nb.scrollTop=keepScroll;
+  if(S.ui.confirm==='valve'||S.ui.form==='os'){const t=$('#drawer .confirm')||$('#drawer #osform');if(t&&!S.noReveal){const r=t.getBoundingClientRect(),d=$('#drawer .dr-body').getBoundingClientRect();if(r.bottom>d.bottom||r.top<d.top)t.scrollIntoView({block:'nearest'})}}
+  S.drVer=a.ver;S.drStatus=a.status;S.drOs=o?o.step:-1;S.drValve=sec.valve;S.drConfirm=S.ui.confirm;S.drForm=S.ui.form;
+}
+function updateDrawerLive(){
+  const a=S.alerts.find(x=>x.id===S.openId);if(!a||!$('#dr-ia'))return;
+  const sec=S.sectors[a.sector];
+  if(a.type==='vazamento'){
+    $('#dr-ia').innerHTML=`<div class="cell"><div class="l">Probabilidade da IA</div><div class="v">${a.conf}<small>% confiança</small></div></div>
+     <div class="cell"><div class="l">Perda acumulada</div><div class="v">${fmt(a.lossM3,1)}<small> m³</small></div></div>
+     <div class="cell"><div class="l">Vazão excedente</div><div class="v">${sec.leakNow>0&&!sec.valve?'+'+fmt(sec.leakNow,0):'0'}<small> L/s</small></div></div>`;
+    const dev=sec.ex[sec.ex.length-1]?((sec.flow[sec.flow.length-1]/sec.ex[sec.ex.length-1])-1)*100:0;
+    $('#dr-diag').innerHTML=`<li>${ic('alert')}<div><b>Desvio da linha de base</b><br><span class="notice">${dev>=0?fmt(dev,0)+'% acima':fmt(-dev,0)+'% abaixo'} do esperado para ${hm(S.t)} (escore z ${fmt(Math.max(sec.z,0),1)}).</span></div></li>
+     <li>${ic('chart')}<div><b>Padrão de fuga contínua</b><br><span class="notice">Excedente estável desde ${hm(a.startT)}, sem relação com a curva de consumo.</span></div></li>
+     <li>${ic('drop')}<div><b>Pressão a jusante</b><br><span class="notice">${sec.valve?'Setor isolado.':fmt(sec.pMean,1)+' mca, queda leve compatível com vazamento.'}</span></div></li>`;
+  }else{
+    const b=bandOf(sec.pMean);
+    $('#dr-ia').innerHTML=`<div class="cell"><div class="l">Pressão média</div><div class="v">${fmt(sec.pMean,1)}<small> mca</small></div></div>
+     <div class="cell"><div class="l">Em kPa</div><div class="v">${fmt(sec.pMean*9.81,0)}<small> kPa</small></div></div>
+     <div class="cell"><div class="l">Faixa atual</div><div class="v" style="font:700 14px var(--sans);padding-top:6px">${b.name}${b.side?' ('+b.side+')':''}</div></div>`;
+    $('#dr-diag').innerHTML=`<li>${ic('chart')}<div><b>Fora da faixa normal</b><br><span class="notice">${a.high?'Acima de 40 mca. O teto da NBR 12218 é 50 mca (500 kPa).':'Abaixo de 15 mca. O mínimo da NBR 12218 é 10 mca (100 kPa).'}</span></div></li>
+     <li>${ic('alert')}<div><b>${a.high?'Risco de vazamentos e rompimentos':'Risco de intermitência'}</b><br><span class="notice">${a.high?'Pressão alta aumenta a vazão dos vazamentos existentes e o desgaste das tubulações.':'Em picos de consumo a água pode não chegar a pontos altos do setor.'}</span></div></li>`;
+  }
+  $('#dr-tl').innerHTML=a.log.slice().reverse().map(l=>`<li><time>${hm(l.t)}</time><span>${esc(l.text)}</span></li>`).join('');
+}
+
+/* ============ app do cliente ============ */
+function renderApp(){
+  $('#view').innerHTML=`<div class="app-wrap">
+   <div class="phone"><div class="screen" id="screen"><div class="island"></div><div class="pushbn" id="pushbn" role="status"></div><div class="scr-body" id="scr"></div>
+     <nav class="tabbar" id="tabbar" aria-label="App do cliente"></nav></div></div>
+   <div class="side-note"><section class="card"><h2 style="margin-bottom:8px">Como testar o app</h2>
+     <ol><li>Abra o Simulador e escolha <b>Simular vazamento na residência</b>.</li><li>Em cerca de 10 segundos chega a notificação push e o alerta aparece na Central de alertas.</li><li>Use <b>Fechar registro remoto</b> e <b>Abrir chamado técnico</b>, depois marque como resolvido.</li><li>Alertas do painel operacional no Setor B2 também aparecem aqui como avisos da concessionária.</li></ol></section>
+     <section class="card"><h2 style="margin-bottom:8px">O que o app entrega</h2><p class="notice">Consumo do dia contra a média, análise por série temporal com linha de base, central de alertas com ações de mitigação e gestão do hidrômetro pareado e da privacidade dos dados.</p></section></div></div>`;
+  updateApp();
+}
+function pushPhone(kind,a){
+  const el=$('#pushbn');
+  S.ui.pushMsg=kind==='home'?{t:'Anomalia na residência',m:'A IA detectou consumo atípico. Toque para ver as ações.'}:(kind==='B2'?{t:'Aviso da concessionária',m:'Possível vazamento na rede do Setor B2. Equipe acionada.'}:null);
+  if(!S.ui.pushMsg||!el)return;
+  if(kind==='B2')S.ui.unread++;
+  showPush();
+}
+function showPush(){
+  const el=$('#pushbn');if(!el||!S.ui.pushMsg)return;
+  el.innerHTML=`<span class="ic">${ic('bell')}</span><div><b>${S.ui.pushMsg.t}</b><span>${S.ui.pushMsg.m}</span></div>`;
+  el.classList.add('on');clearTimeout(S.ui.pushT);S.ui.pushT=setTimeout(()=>el.classList.remove('on'),5200);
+}
+function appBars(){
+  const H=S.home,h=Math.floor(S.t/60%24),vals=[];
+  for(let i=5;i>=0;i--){const hh=h-i;vals.push({h:hh,v:hh>=0?(H.today[hh]||0)*(hh===h?1:1):0})}
+  return vals;
+}
+function updateApp(){
+  if(!$('#scr'))return;
+  const tab=S.ui.appTab,H=S.home;
+  const tabs=[['inicio','Início','home'],['analises','Análises','chart'],['alertas','Alertas','shield'],['config','Config','gear']];
+  $('#tabbar').innerHTML=tabs.map(([k,l,i])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${ic(i)}${l}${k==='alertas'&&S.ui.unread?`<span style="position:absolute;margin:-4px 0 0 14px;width:8px;height:8px;border-radius:50%;background:var(--crit-f)"></span>`:''}</button>`).join('');
+  const b2=openAlert('B2','vazamento')||openAlert('B2','pressao');
+  const scr=$('#scr'),keep=scr.scrollTop;
+  let html='';
+  if(tab==='inicio'){
+    const {tot,pct}=homeTotals(),bars=appBars(),mx=Math.max(...bars.map(b=>b.v),1);
+    const banner=H.alert&&H.alert.status==='aberto'?`<button class="banner" style="background:var(--med-bg);color:var(--med);border-color:color-mix(in srgb,var(--med-f) 40%,transparent)" data-tab="alertas"><span class="ic">${ic('alert')}</span><span style="flex:1"><b>ALERTA DA IA</b><span>Possível vazamento na residência: +18 L/h atípico.</span></span><time>${ago(H.alert.t)}</time></button>`
+      :b2?`<button class="banner" style="background:var(--low-bg);color:var(--low);border-color:color-mix(in srgb,var(--low-f) 35%,transparent)" data-tab="alertas"><span class="ic">${ic('bell')}</span><span style="flex:1"><b>AVISO DA CONCESSIONÁRIA</b><span>${b2.type==='vazamento'?'Possível vazamento na rede do Setor B2. Equipe acionada.':'Oscilação de pressão no Setor B2.'}</span></span><time>${ago(b2.createdT)}</time></button>`
+      :`<div class="banner" style="background:var(--ok-bg);color:var(--ok);border-color:color-mix(in srgb,var(--ok-f) 35%,transparent)"><span class="ic">${ic('check')}</span><span style="flex:1"><b>TUDO CERTO</b><span>Nenhuma anomalia detectada hoje.</span></span></div>`;
+    const sec=S.sectors.B2,bar=sec.valve?0:sec.pMean/10,stable=bandOf(sec.pMean).sev===null;
+    html=`<div class="a-hd"><div><div class="k">Residência Mooca</div><h3>Olá, Cliente ${ic('verified','').replace('class="ico "','class="ico" style="color:var(--accent)"')}</h3></div><button class="bell" data-tab="alertas" aria-label="Notificações">${ic('bell')}${S.ui.unread?'<i></i>':''}</button></div>
+     ${banner}
+     <div class="hero"><div class="k">CONSUMO HOJE</div><div class="n">${fmt(tot,0)}<small>Litros</small></div><span class="pill">${pct<=0?'':'+'}${pct}% ${pct<=0?'que':'sobre'} a média diária</span>
+       <div class="bars">${bars.map(b=>`<div class="${H.alert&&b.h===Math.floor(S.t/60%24)?'an':''}" style="height:${Math.max(8,b.v/mx*100)}%"></div>`).join('')}</div><div class="barlbl">${bars.map(b=>`<span>${String(Math.max(0,b.h)).padStart(2,'0')}h</span>`).join('')}</div></div>
+     <div class="mini"><div class="card"><div class="l">Pressão da rede</div><div class="v">${fmt(bar,1)}<small> bar</small></div><div class="t" style="color:var(--${stable?'ok':'high'})">${sec.valve?'Sem pressão':stable?'Estável':'Fora da faixa'}</div></div>
+      <div class="card"><div class="l">Meta mensal</div><div class="v">64<small>% utilizado</small></div><div class="t" style="color:var(--accent)">Dentro da meta</div></div></div>`;
+  }else if(tab==='analises'){
+    const tabsA=['Dia','Semana','Mês'];const sel=S.ui.anTab;
+    const n=sel==='Dia'?24:sel==='Semana'?7:30,r=mulberry(sel.length*13);
+    const base=sel==='Dia'?(i=>H.avg[i]*.88):()=>210;
+    const data=[],exp=[];
+    for(let i=0;i<n;i++){exp.push(base(i));data.push(sel==='Dia'?(i<=Math.floor(S.t/60%24)?(H.today[i]||0):null):base(i)*(1+(r()-.5)*.16))}
+    const anIdx=H.alert?(sel==='Dia'?Math.floor(S.t/60%24):n-1):-1;
+    if(anIdx>=0&&sel!=='Dia')data[anIdx]=base(anIdx)*1.5;
+    const mx=Math.max(...exp,...data.filter(v=>v!=null))*1.15;
+    html=`<div class="a-top"><button class="bell" data-tab="inicio" aria-label="Voltar">${ic('back')}</button><h3>Análise de séries temporais</h3></div>
+     <div class="seg" style="display:flex" role="group">${tabsA.map(t=>`<button style="flex:1" data-an="${t}" aria-pressed="${t===sel}">${t}</button>`).join('')}</div>
+     <section class="card flat"><div class="card-h" style="margin-bottom:8px"><h2 style="font-size:13px">Fluxo medido vs. esperado</h2><span class="chip s-ok">ML preditivo</span></div>
+      <svg viewBox="0 0 300 150" style="width:100%" role="img" aria-label="Consumo medido contra a linha de base">${data.map((v,i)=>{if(v==null)return'';const w=300/n,bw=w*.62,hh=v/mx*120;return `<rect x="${i*w+(w-bw)/2}" y="${135-hh}" width="${bw}" height="${hh}" rx="3" fill="${i===anIdx?'var(--crit-f)':'var(--accent)'}" opacity="${i===anIdx?1:.45}"/>`}).join('')}
+      <polyline fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="4 3" points="${exp.map((v,i)=>`${i*300/n+300/n/2},${135-v/mx*120}`).join(' ')}"/>
+      <line x1="0" x2="300" y1="135" y2="135" stroke="var(--line)"/><text x="296" y="12" text-anchor="end" font-size="9" fill="var(--muted)" font-family="var(--sans)">linha de base padrão</text></svg></section>
+     <div class="k" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700">Diagnóstico do algoritmo</div>
+     ${H.alert?`<div class="card flat" style="display:flex;gap:10px;align-items:center"><span class="ai-ic s-crit" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center">${ic('alert')}</span><div style="flex:1"><b>Consumo atípico contínuo</b><div class="notice">Desde ${hm(H.leakT0)} · ${H.valve?'registro fechado':'em andamento'}</div></div><b class="mono" style="color:var(--crit)">+18 L/h</b></div>`:`<div class="card flat" style="display:flex;gap:10px;align-items:center"><span class="ai-ic s-ok" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center">${ic('drop')}</span><div style="flex:1"><b>Consumo em estado estável</b><div class="notice">Período comercial (08h às 18h)</div></div><b style="color:var(--ok)">Normal</b></div>`}
+     <button class="btn primary" data-act="copy-report" style="width:100%">${ic('copy')}Copiar resumo do relatório</button>`;
+  }else if(tab==='alertas'){
+    S.ui.unread=0;
+    const A=H.alert;
+    html=`<div class="a-top"><button class="bell" data-tab="inicio" aria-label="Voltar">${ic('back')}</button><h3>Central de alertas (IA)</h3></div>`;
+    if(A&&A.status==='aberto'){
+      html+=`<div class="sev-card high"><span class="chip s-crit">SEVERIDADE ALTA</span><h4>Anomalia na residência</h4><p>Detecção em tempo real via modelos de séries temporais. Perda estimada acumulada: ${fmt(A.loss,0)} L.</p><div class="prob"><span>Probabilidade da IA:</span><b>${A.conf}% Confiança</b></div></div>
+      <div class="k" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700">Ações de mitigação</div>
+      <div class="act"><span class="n">1</span><div><b>Fechar registro remoto</b><span class="m">${H.valve?'Registro fechado.':'Interrompe o fluxo de água na zona crítica.'}</span></div>${H.valve?`<span class="chip s-ok">Feito</span>`:`<button class="btn sm primary" data-act="home-valve">Executar</button>`}</div>
+      <div class="act"><span class="n">2</span><div><b>Abrir chamado técnico</b><span class="m">${H.chamado?`Protocolo ${H.chamado}. A equipe entra em contato.`:'Encaminha ordem de serviço para a equipe.'}</span></div>${H.chamado?`<span class="chip s-ok">Aberto</span>`:`<button class="btn sm" data-act="home-call">Solicitar</button>`}</div>
+      <button class="btn good" data-act="home-resolve" style="width:100%" ${H.valve||H.chamado?'':'disabled'}>Marcar incidente como resolvido</button>`;
+    }else html+=`<div class="empty">${A?'Incidente resolvido. A IA continua monitorando seu hidrômetro.':'Nenhuma anomalia na residência. A IA verifica seu consumo a cada minuto.'}</div>`;
+    const notices=S.alerts.filter(a=>a.sector==='B2').slice(0,3);
+    html+=`<div class="k" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700">Avisos da concessionária</div>`+(notices.length?notices.map(a=>{const o=S.os.find(x=>x.id===a.osId);return `<div class="card flat"><div style="display:flex;justify-content:space-between;gap:8px"><b>${alertTitle(a)}</b>${statusChip(a)}</div><div class="notice" style="margin-top:4px">${a.status==='resolvido'?'Normalizado às '+hm(a.resolvedT)+'.':o?`Equipe a caminho do reparo: ${OS_STEPS[o.step].toLowerCase()}.`:'A concessionária está avaliando o ocorrido.'}</div></div>`}).join(''):'<div class="empty">Sem avisos para o seu setor.</div>');
+  }else{
+    const on=k=>{try{const v=localStorage.getItem('gida-'+k);return v===null?true:v==='1'}catch(e){return true}};
+    html=`<div class="a-top"><h3>Perfil e hardware IoT</h3></div>
+     <div class="card flat" style="display:flex;gap:12px;align-items:center"><span style="width:48px;height:48px;border-radius:14px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px">CD</span><div><b>Cliente demonstração</b><div class="notice">Residência Mooca · Setor B2</div></div></div>
+     <div class="k" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700">Sensores IoT pareados</div>
+     <div class="card flat" style="display:flex;gap:10px;align-items:center"><span style="color:var(--ok)">${ic('chip')}</span><div style="flex:1"><b>Hidrômetro Smart #SNS-8821</b><div class="notice">Bateria 92% · Firmware v2.4</div></div><span class="chip s-ok"><i></i>Online</span></div>
+     <div class="k" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700">Conformidade e privacidade</div>
+     <div class="card flat" style="padding:4px 14px"><div class="sw"><label for="pv1">Anonimização de telemetria</label><input class="switch" type="checkbox" id="pv1" data-pv="anon" ${on('anon')?'checked':''}></div><div class="sw"><label for="pv2">Compartilhar dados com a operadora</label><input class="switch" type="checkbox" id="pv2" data-pv="share" ${on('share')?'checked':''}></div></div>
+     <p class="notice">Os dados deste protótipo são simulados. As preferências ficam salvas apenas neste navegador.</p>`;
+  }
+  if(S.appLast!==html){scr.innerHTML=html;scr.scrollTop=keep;S.appLast=html}
+}
+
+/* ============ roteamento e eventos ============ */
+function route(){
+  const h=(location.hash||'#painel').slice(1);
+  const v=VIEWS[h]?h:'painel';
+  S.view=v;S.appLast=null;
+  $('#ttl').textContent=VIEWS[v].t;
+  $('#sub').textContent=v==='app'?'Protótipo do aplicativo móvel · Residência Mooca':'Rede Zona Leste · 6 setores · dados simulados';
+  renderNav();
+  if(v==='painel')renderOverview();else if(v==='alertas')renderAlertsView();else if(v==='ordens')renderOrders();else if(v==='sensores')renderSensors();else renderApp();
+  window.scrollTo(0,0);
+}
+function loop(){
+  tick();
+  $('#clock').textContent=`${hm(S.t)} · ao vivo`;
+  const nav=$('#nav .count');renderNavCount();
+  if(S.view==='painel')updateOverview();
+  else if(S.view==='alertas')updateAlertsView();
+  else if(S.view==='ordens')updateOrders();
+  else if(S.view==='sensores')updateSensors();
+  else updateApp();
+  const a=S.alerts.find(x=>x.id===S.openId);
+  if(a&&$('#drawer').classList.contains('on')){
+    const o=S.os.find(x=>x.id===a.osId);
+    const stale=S.drVer!==a.ver||S.drStatus!==a.status||S.drOs!==(o?o.step:-1)||S.drValve!==S.sectors[a.sector].valve||S.drConfirm!==S.ui.confirm||S.drForm!==S.ui.form;
+    const typing=document.activeElement&&/^(TEXTAREA|SELECT)$/.test(document.activeElement.tagName)&&$('#drawer').contains(document.activeElement);
+    if(stale&&!typing)renderDrawer();else{updateDrawerLive();refreshCharts($('#drawer'))}
+  }
+}
+function renderNavCount(){
+  const c=openCount();const link=$('#nav a[href="#alertas"]');if(!link)return;
+  let b=$('.count',link);
+  if(c){if(!b){b=document.createElement('span');b.className='count';link.appendChild(b)}b.textContent=c}else if(b)b.remove();
+}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const al=t.closest('[data-alert]');if(al){openDrawer(al.dataset.alert);return}
+  const sc=t.closest('.sector');if(sc){S.sel=sc.dataset.sec;if(S.view==='painel')updateOverview();return}
+  const sb=t.closest('#sectabs button');if(sb){S.sel=sb.dataset.sec;updateOverview();return}
+  const sr=t.closest('tr[data-sec]');if(sr){S.sel=sr.dataset.sec;location.hash='#painel';return}
+  const fl=t.closest('[data-filter]');if(fl){S.ui.filter=fl.dataset.filter;renderAlertsView();return}
+  const tab=t.closest('[data-tab]');if(tab){S.ui.appTab=tab.dataset.tab;S.appLast=null;updateApp();return}
+  const an=t.closest('[data-an]');if(an){S.ui.anTab=an.dataset.an;S.appLast=null;updateApp();return}
+  const act=t.closest('[data-act]');
+  if(act){
+    const k=act.dataset.act,a=S.alerts.find(x=>x.id===S.openId);
+    if(k==='valve-ask'){S.ui.confirm='valve';renderDrawer()}
+    else if(k==='valve-no'){S.ui.confirm=null;renderDrawer()}
+    else if(k==='valve-yes'&&a){closeValve(a);renderDrawer()}
+    else if(k==='valve-open'&&a){openValve(a);renderDrawer()}
+    else if(k==='os-toggle'){S.ui.form=S.ui.form==='os'?null:'os';renderDrawer()}
+    else if(k==='resolve'&&a&&canResolve(a))resolve(a);
+    else if(k==='home-valve'){S.home.valve=true;S.home.alert&&S.home.alert.log.push({t:S.t,text:'Registro da residência fechado.'});toast('Registro da residência fechado','ok');S.appLast=null;updateApp()}
+    else if(k==='home-call'){S.home.chamado='CH-'+(30000+Math.floor(Math.random()*9000));toast('Chamado técnico aberto','ok');S.appLast=null;updateApp()}
+    else if(k==='home-resolve'){const H=S.home;H.alert.status='resolvido';H.leak=false;H.alert=null;toast('Incidente da residência resolvido','ok');S.appLast=null;updateApp()}
+    else if(k==='copy-report'){
+      const txt=`Resumo de consumo, Residência Mooca: ${fmt(homeTotals().tot,0)} L hoje (${homeTotals().pct}% sobre a média diária).`;
+      (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Resumo copiado','ok')).catch(()=>toast(txt));
+    }
+    return;
+  }
+  if(t.closest('#dr-close')||t.id==='scrim'){closeDrawer();return}
+  if(t.closest('#themebtn')){toggleTheme();return}
+  if(t.closest('#simbtn')){const s=$('#sim'),on=!s.classList.contains('on');s.classList.toggle('on',on);$('#simbtn').setAttribute('aria-expanded',String(on));return}
+  if(t.closest('#sim-leak')){simLeak($('#sim-sec').value);return}
+  if(t.closest('#sim-press')){simPress($('#sim-sec').value);return}
+  if(t.closest('#sim-home')){simHome();if(S.view!=='app'){}return}
+  if(t.closest('#sim-reset')){closeDrawer();init();route();toast('Demonstração reiniciada');return}
+  if(!t.closest('#sim')&&$('#sim').classList.contains('on')&&!t.closest('#simbtn')){$('#sim').classList.remove('on');$('#simbtn').setAttribute('aria-expanded','false')}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if($('#drawer').classList.contains('on'))closeDrawer();else $('#sim').classList.remove('on')}
+  if((e.key==='Enter'||e.key===' ')&&(e.target.classList.contains('sector')||e.target.matches('tr.click'))){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+});
+document.addEventListener('submit',e=>{if(e.target.id==='osform'){e.preventDefault();const a=S.alerts.find(x=>x.id===S.openId);if(a){sendOS(a);renderDrawer()}}});
+document.addEventListener('input',e=>{
+  if(e.target.id==='os-team')S.ui.os.team=e.target.value;
+  if(e.target.id==='os-prio')S.ui.os.prio=e.target.value;
+  if(e.target.id==='os-note')S.ui.os.note=e.target.value;
+  if(e.target.dataset&&e.target.dataset.pv){try{localStorage.setItem('gida-'+e.target.dataset.pv,e.target.checked?'1':'0')}catch(err){}}
+});
+function toggleTheme(){
+  const cur=document.documentElement.getAttribute('data-theme');
+  const dark=cur?cur==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const next=dark?'light':'dark';document.documentElement.setAttribute('data-theme',next);
+  try{localStorage.setItem('gida-theme',next)}catch(e){}
+}
+try{const th=localStorage.getItem('gida-theme');if(th)document.documentElement.setAttribute('data-theme',th)}catch(e){}
+$('#sim-sec').innerHTML=SECT.map(s=>`<option value="${s.id}" ${s.id==='B1'?'selected':''}>Setor ${s.id} · ${s.name}</option>`).join('');
+window.addEventListener('hashchange',route);
+init();route();
+$('#clock').textContent=`${hm(S.t)} · ao vivo`;
+setInterval(loop,2000);
+})();
+</script>
+
+</body>
+</html>
