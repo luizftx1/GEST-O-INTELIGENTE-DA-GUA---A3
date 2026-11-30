@@ -76,6 +76,4 @@ Os dados são simulados: cada leitura equivale a 1 minuto, e a demonstração ro
 | Login e banco em nuvem (Supabase) | Previsto |
 | Integração com sensores reais e piloto em campo | Previsto |
 
-## Publicar no GitHub Pages
 
-Settings → Pages → Branch `main` / pasta `/ (root)` → Save. O endereço fica `https://USUARIO.github.io/gestao-inteligente-agua/`.
