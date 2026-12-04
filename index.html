@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<!-- Supabase Auth (login). Carregado da CDN oficial do pacote @supabase/supabase-js v2 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 /* Layout: painel operacional em duas colunas (rede + alertas) e app do cliente em moldura de celular.
    Cor: azul-marinho da marca, azul-água como acento, verde-azulado de apoio; semáforo da NBR 12218 só para estado.
@@ -321,10 +323,149 @@ tr.click:hover td{background:var(--surface-3)}
   .kpi .v{font-size:24px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ============ login (Supabase Auth) ============ */
+[hidden]{display:none!important}
+body.booting .shell,body.booting .auth,
+body.locked .shell,body.locked .sim,body.locked .drawer,body.locked .scrim,body.locked .toasts{display:none!important}
+body.locked .boot,body.unlocked .boot,body.unlocked .auth{display:none!important}
+.boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:70}
+.boot div{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--muted);font-weight:600;font-size:13px}
+.auth{position:fixed;inset:0;z-index:50;overflow-y:auto;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.auth-side{position:relative;overflow:hidden;background:linear-gradient(155deg,#0A4A9E 0%,#052C65 55%,#031B40 100%);color:#fff;padding:40px 48px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.auth-side::after{content:"";position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:56px solid rgba(124,199,255,.10)}
+.auth-brand{display:flex;align-items:center;gap:12px}
+.auth-brand .brand-mark{background:rgba(255,255,255,.14);width:40px;height:40px;border-radius:12px}
+.auth-brand b{display:block;font-size:15px;font-weight:800;line-height:1.15}
+.auth-brand span{font-size:12px;opacity:.75}
+.auth-pitch{position:relative;z-index:1;max-width:440px}
+.auth-pitch h2{font-size:32px;line-height:1.15;margin:0 0 18px;font-weight:800;text-wrap:balance}
+.auth-pitch ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.auth-pitch li{display:flex;gap:10px;align-items:center;font-size:14.5px;opacity:.92}
+.auth-pitch li span{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none;color:#7CC7FF}
+.auth-foot{position:relative;z-index:1;margin:0;font-size:12px;opacity:.6}
+.auth-main{display:grid;place-items:center;padding:32px max(20px,env(safe-area-inset-right,0px)) max(32px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.auth-card{width:100%;max-width:400px}
+.auth-card .auth-brand.m{display:none;color:var(--ink);margin-bottom:28px}
+.auth-card .auth-brand.m .brand-mark{background:var(--brand);color:#fff}
+.auth-card .auth-brand.m span{color:var(--muted);opacity:1}
+.auth-card form{display:flex;flex-direction:column;gap:14px}
+.auth-card h1{margin:0;font-size:26px;font-weight:800;line-height:1.2}
+.auth-sub{margin:-8px 0 4px;color:var(--muted);font-size:13.5px}
+.fld2{display:grid;gap:6px}
+.fld2 label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.fld2 input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:15px;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+.fld2 input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.fld2 input[aria-invalid="true"]{border-color:var(--crit-f)}
+.pw{position:relative}
+.pw input{padding-right:48px}
+.pw-t{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:9px;background:none;color:var(--muted);display:grid;place-items:center}
+.pw-t:hover{background:var(--surface-2);color:var(--ink)}
+.caps{font-size:12px;color:var(--high);font-weight:600}
+.auth-row{display:flex;justify-content:flex-end;margin-top:-4px}
+.linkbtn{border:0;background:none;padding:2px 0;color:var(--accent);font-weight:700;font-size:13px}
+.linkbtn:hover{text-decoration:underline}
+.auth-submit{width:100%;padding:12px 14px;font-size:14.5px;border-radius:12px}
+.auth-submit .spin{display:none;width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
+.auth-submit.busy .spin{display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.auth-msg{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:12px;font-size:13px;font-weight:600;background:var(--crit-bg);color:var(--crit)}
+.auth-msg.ok{background:var(--ok-bg);color:var(--ok)}
+.auth-msg.info{background:var(--med-bg);color:var(--med)}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;font-weight:600;margin:2px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.auth-hint{margin:-6px 0 0;text-align:center;color:var(--muted);font-size:12px}
+.user{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 6px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.user .av{width:30px;height:30px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px}
+.user-txt{display:flex;flex-direction:column;line-height:1.15;max-width:170px}
+.user-txt b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-txt small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:860px){
+  .auth{grid-template-columns:1fr}
+  .auth-side{display:none}
+  .auth-main{place-items:start center;padding-top:max(48px,env(safe-area-inset-top,0px))}
+  .auth-card .auth-brand.m{display:flex}
+}
+@media (max-width:560px){.user-txt{display:none}}
 </style>
 
 </head>
-<body>
+<body class="booting">
+<!-- carregamento: aparece só enquanto o Supabase verifica se já existe sessão -->
+<div class="boot" aria-live="polite"><div><span class="auth-submit busy" style="width:auto;padding:0;color:var(--accent)"><span class="spin" style="width:26px;height:26px;border-width:3px"></span></span>Verificando sessão...</div></div>
+
+<!-- ============ TELA DE LOGIN ============ -->
+<section class="auth" id="auth" aria-label="Acesso ao sistema">
+  <div class="auth-side">
+    <div class="auth-brand">
+      <div class="brand-mark"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3.2s6 6.1 6 10.3a6 6 0 1 1-12 0C6 9.3 12 3.2 12 3.2z"/></svg></div>
+      <div><b>Gestão Inteligente de Água</b><span>Painel operacional</span></div>
+    </div>
+    <div class="auth-pitch">
+      <h2>Encontre o vazamento antes de ele virar prejuízo.</h2>
+      <ul>
+        <li><span><svg class="ico" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg></span>Vazão e pressão de cada setor, minuto a minuto</li>
+        <li><span><svg class="ico" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4zM12 10v4M12 17.2v.1"/></svg></span>Alertas da IA com nível de confiança</li>
+        <li><span><svg class="ico" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 1 4.9 4.9l-9.8 9.8a2 2 0 0 1-2.8-2.8l9.8-9.8z"/></svg></span>Ordem de serviço direto para a equipe</li>
+      </ul>
+    </div>
+    <p class="auth-foot">Projeto A3 · Engenharia de Software</p>
+  </div>
+
+  <div class="auth-main">
+    <div class="auth-card">
+      <div class="auth-brand m">
+        <div class="brand-mark"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3.2s6 6.1 6 10.3a6 6 0 1 1-12 0C6 9.3 12 3.2 12 3.2z"/></svg></div>
+        <div><b>Gestão Inteligente de Água</b><span>Painel operacional</span></div>
+      </div>
+
+      <!-- 1) Entrar -->
+      <form id="f-login" novalidate>
+        <h1>Entrar</h1>
+        <p class="auth-sub">Use o e-mail e a senha cadastrados.</p>
+        <div class="auth-msg" id="msg-login" role="alert" hidden></div>
+        <div class="fld2"><label for="l-email">E-mail</label>
+          <input id="l-email" type="email" autocomplete="username" inputmode="email" placeholder="nome@empresa.com.br" required></div>
+        <div class="fld2"><label for="l-pass">Senha</label>
+          <div class="pw"><input id="l-pass" type="password" autocomplete="current-password" required>
+            <button type="button" class="pw-t" data-pw="l-pass" aria-label="Mostrar senha" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button></div>
+          <span class="caps" id="caps-l" hidden>Caps Lock ligado</span></div>
+        <div class="auth-row"><button type="button" class="linkbtn" data-goto="forgot">Esqueci minha senha</button></div>
+        <button class="btn primary auth-submit" type="submit"><span class="spin"></span><span>Entrar</span></button>
+        <div id="demo-wrap" hidden>
+          <div class="or">ou</div>
+          <button type="button" class="btn auth-submit" id="demo-btn" style="margin-top:14px">Entrar com a conta de demonstração</button>
+          <p class="auth-hint" style="margin-top:8px">Acesso rápido para os avaliadores do simpósio.</p>
+        </div>
+      </form>
+
+      <!-- 2) Esqueci minha senha -->
+      <form id="f-forgot" novalidate hidden>
+        <h1>Recuperar senha</h1>
+        <p class="auth-sub">Enviaremos um link para você criar uma senha nova.</p>
+        <div class="auth-msg" id="msg-forgot" role="alert" hidden></div>
+        <div class="fld2"><label for="fg-email">E-mail</label>
+          <input id="fg-email" type="email" autocomplete="username" inputmode="email" placeholder="nome@empresa.com.br" required></div>
+        <button class="btn primary auth-submit" type="submit"><span class="spin"></span><span>Enviar link</span></button>
+        <button type="button" class="linkbtn" data-goto="login" style="align-self:center">Voltar para o login</button>
+      </form>
+
+      <!-- 3) Nova senha (aberto pelo link do e-mail) -->
+      <form id="f-reset" novalidate hidden>
+        <h1>Criar nova senha</h1>
+        <p class="auth-sub">A senha precisa ter pelo menos 6 caracteres.</p>
+        <div class="auth-msg" id="msg-reset" role="alert" hidden></div>
+        <div class="fld2"><label for="r-pass">Nova senha</label>
+          <div class="pw"><input id="r-pass" type="password" autocomplete="new-password" minlength="6" required>
+            <button type="button" class="pw-t" data-pw="r-pass" aria-label="Mostrar senha" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button></div></div>
+        <div class="fld2"><label for="r-pass2">Repita a nova senha</label>
+          <input id="r-pass2" type="password" autocomplete="new-password" minlength="6" required></div>
+        <button class="btn primary auth-submit" type="submit"><span class="spin"></span><span>Salvar e entrar</span></button>
+      </form>
+    </div>
+  </div>
+</section>
+
 <div class="shell" id="shell">
   <aside class="rail" aria-label="Navegação">
     <div class="brand">
@@ -332,7 +473,7 @@ tr.click:hover td{background:var(--surface-3)}
       <div><b>Gestão Inteligente<br>de Água</b><span>Painel operacional</span></div>
     </div>
     <nav class="nav" id="nav"></nav>
-    <div class="rail-foot">Protótipo com dados simulados. Nenhuma leitura vem de sensores reais.</div>
+    <div class="rail-foot" id="dbstate">Protótipo com dados simulados. Nenhuma leitura vem de sensores reais.</div>
   </aside>
   <div class="main">
     <header class="top">
@@ -344,6 +485,11 @@ tr.click:hover td{background:var(--surface-3)}
         </div>
         <button class="btn" id="simbtn" aria-expanded="false" aria-controls="sim"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4v16M19 4v16M5 9h14M5 15h14"/></svg>Simulador</button>
         <button class="btn iconbtn" id="themebtn" aria-label="Alternar tema claro e escuro"><svg class="ico" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+        <div class="user" id="user">
+          <span class="av" id="user-av" aria-hidden="true">--</span>
+          <span class="user-txt"><b id="user-name"></b><small id="user-mail"></small></span>
+          <button class="btn sm" id="logout" title="Sair do sistema"><svg class="ico" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Sair</button>
+        </div>
       </div>
     </header>
     <main id="view"></main>
@@ -359,7 +505,7 @@ tr.click:hover td{background:var(--surface-3)}
   <div class="btns">
     <button class="btn danger" id="sim-leak"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3.2s6 6.1 6 10.3a6 6 0 1 1-12 0C6 9.3 12 3.2 12 3.2z"/></svg>Simular vazamento no setor</button>
     <button class="btn" id="sim-press"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 20a8 8 0 1 1 16 0"/></svg>Simular pressão alta (falha na VRP)</button>
-    <button class="btn" id="sim-home"><svg class="ico" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7 M6 10v10h12V10"/></svg>Simular vazamento na residência (app)</button>
+    <button class="btn" id="sim-home"><svg class="ico" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg>Simular vazamento na residência (app)</button>
     <button class="btn ghost" id="sim-reset">Reiniciar demonstração</button>
   </div>
   <ol>
@@ -433,6 +579,144 @@ const SECT=[
 ];
 let S=null;
 
+/* ============ banco de dados (Supabase) ============
+   Ao entrar, o painel lê setores, sensores, leituras, alertas e ordens de serviço do banco.
+   O que o operador faz (alertas, ordens, registro do setor) é marcado como "sujo" e gravado
+   a cada 2 s. O relógio da demonstração anda 30x mais rápido; ao gravar, cada minuto
+   simulado vira 2 s reais, então os horários no banco batem com o relógio de verdade. */
+const DB={on:false,t0:0,real0:0,ticks:0,dirtyA:new Set(),dirtyO:new Set(),dirtyS:new Set(),flushing:false,paused:false,falhou:false};
+const sbc=()=>window.GIA_DB;
+function markA(a){if(DB.on)DB.dirtyA.add(a.id)}
+function markO(o){if(DB.on)DB.dirtyO.add(o.id)}
+function markS(s){if(DB.on)DB.dirtyS.add(s.id)}
+function tsToT(ts){return Math.round(DB.t0-(DB.real0-new Date(ts).getTime())/60000)}
+function tToTs(t){const d=t-DB.t0;return new Date(DB.real0+(d<=0?d*60000:d*2000)).toISOString()}
+const num=(v,d=2)=>v==null||isNaN(v)?null:+(+v).toFixed(d);
+function alertToRow(a){return {
+  id:a.id,setor_id:a.sector,tipo:a.type,severidade:a.sev,status:a.status,confianca:Math.round(a.conf),
+  perda_m3:num(a.lossM3)||0,vazao_excedente:num(a.leakLs)||0,faixa:a.band||null,pressao_atual:num(a.pNow),
+  pressao_alta:a.type==='pressao'?!!a.high:null,os_id:a.osId||null,inicio_em:tToTs(a.startT??a.createdT),
+  criado_em:tToTs(a.createdT),resolvido_em:a.resolvedT!=null?tToTs(a.resolvedT):null,
+  historico:a.log.map(l=>({em:tToTs(l.t),texto:l.text})),atualizado_em:new Date().toISOString()}}
+function rowToAlert(r){return {
+  id:r.id,type:r.tipo,sector:r.setor_id,sev:r.severidade,status:r.status,conf:r.confianca,
+  lossM3:+r.perda_m3||0,leakLs:+r.vazao_excedente||0,band:r.faixa||undefined,
+  pNow:r.pressao_atual!=null?+r.pressao_atual:undefined,high:!!r.pressao_alta,osId:r.os_id||null,
+  startT:tsToT(r.inicio_em),createdT:tsToT(r.criado_em),resolvedT:r.resolvido_em?tsToT(r.resolvido_em):undefined,
+  log:(r.historico||[]).map(l=>({t:tsToT(l.em),text:l.texto})),ver:0,seen:r.status==='resolvido'}}
+function osToRow(o){return {
+  id:o.id,alerta_id:o.alertId||null,setor_id:o.sector,equipe:o.team,prioridade:o.prio,observacao:o.note||'',
+  etapa:o.step,etapas_em:Array.from({length:o.step+1},(_,i)=>o.times[i]!=null?tToTs(o.times[i]):null),
+  criado_em:tToTs(o.times[0]),atualizado_em:new Date().toISOString()}}
+function rowToOs(r){return {
+  id:r.id,alertId:r.alerta_id,sector:r.setor_id,team:r.equipe,prio:r.prioridade,note:r.observacao||'',
+  step:r.etapa,times:(r.etapas_em||[]).map(x=>x?tsToT(x):null),wait:3}}
+function dbErro(err){
+  const m=String(err&&(err.message||err)||'');
+  if(/does not exist|schema cache|Could not find the table/i.test(m))return 'as tabelas ainda não existem (rode o script SQL no Supabase).';
+  if(/permission denied|row-level security|JWT/i.test(m))return 'sem permissão (confira o login e as regras de segurança).';
+  if(/fetch|network|Load failed/i.test(m))return 'sem conexão com o servidor.';
+  return m||'erro desconhecido.';
+}
+function setDbStatus(ok,err){
+  const el=$('#dbstate');if(!el)return;
+  if(!DB.on){el.textContent='Protótipo com dados simulados. Nenhuma leitura vem de sensores reais.';return}
+  if(ok){
+    el.innerHTML=`<b style="color:var(--ok)">Banco conectado (Supabase)</b><br>Última gravação às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+    if(DB.falhou){DB.falhou=false;toast('Conexão com o banco restabelecida','ok')}
+  }else{
+    el.innerHTML=`<b style="color:var(--crit)">Falha ao gravar no banco</b><br>Tentando de novo...`;
+    if(!DB.falhou){DB.falhou=true;toast('Falha ao gravar no banco: '+dbErro(err),'crit')}
+  }
+}
+async function flushDb(){
+  const c=sbc();if(!DB.on||!c||DB.flushing||DB.paused)return;
+  const A=[...DB.dirtyA],O=[...DB.dirtyO],X=[...DB.dirtyS];
+  if(!A.length&&!O.length&&!X.length)return;
+  DB.flushing=true;DB.dirtyA.clear();DB.dirtyO.clear();DB.dirtyS.clear();
+  try{
+    // alertas primeiro: a ordem de serviço aponta para o alerta (chave estrangeira)
+    if(A.length){const rows=A.map(id=>S.alerts.find(a=>a.id===id)).filter(Boolean).map(alertToRow);
+      if(rows.length){const {error}=await c.from('alertas').upsert(rows);if(error)throw error}}
+    if(O.length){const rows=O.map(id=>S.os.find(o=>o.id===id)).filter(Boolean).map(osToRow);
+      if(rows.length){const {error}=await c.from('ordens_servico').upsert(rows);if(error)throw error}}
+    for(const id of X){const sec=S.sectors[id];if(!sec)continue;
+      const {error}=await c.from('setores').update({registro_fechado:sec.valve,pressao_ref:num(sec.p),atualizado_em:new Date().toISOString()}).eq('id',id);
+      if(error)throw error}
+    setDbStatus(true);
+  }catch(err){
+    console.error('[banco]',err);
+    A.forEach(x=>DB.dirtyA.add(x));O.forEach(x=>DB.dirtyO.add(x));X.forEach(x=>DB.dirtyS.add(x));
+    setDbStatus(false,err);
+  }finally{DB.flushing=false}
+}
+async function loadFromDb(){
+  const c=sbc();
+  const [st,sn,al,os]=await Promise.all([
+    c.from('setores').select('*').order('id'),
+    c.from('sensores').select('*'),
+    c.from('alertas').select('*').order('criado_em',{ascending:false}).limit(200),
+    c.from('ordens_servico').select('*').order('criado_em',{ascending:false}).limit(100)
+  ]);
+  for(const r of [st,sn,al,os])if(r.error)throw r.error;
+  if(!st.data||!st.data.length)throw new Error('o banco ainda não tem setores (rode o script SQL no Supabase).');
+  // últimas 180 leituras (3 h) de cada setor
+  const lt=await Promise.all(st.data.map(x=>c.from('leituras').select('lida_em,vazao,vazao_esperada,pressao')
+    .eq('setor_id',x.id).order('lida_em',{ascending:false}).limit(N)));
+  for(const r of lt)if(r.error)throw r.error;
+  return {setores:st.data,sensores:sn.data||[],alertas:al.data||[],ordens:os.data||[],leituras:lt.map(r=>(r.data||[]).slice().reverse())};
+}
+function initFromDb(D){
+  const d=new Date(),t0=d.getHours()*60+d.getMinutes();
+  DB.on=true;DB.t0=t0;DB.real0=d.getTime();DB.ticks=0;DB.dirtyA.clear();DB.dirtyO.clear();DB.dirtyS.clear();
+  const sens={};D.sensores.forEach(x=>{sens[x.setor_id]=x});
+  SECT.length=0;
+  D.setores.forEach(r=>{const z=sens[r.id]||{};SECT.push({id:r.id,name:r.nome,base:+r.vazao_base,p:+r.pressao_ref,pFix:+r.pressao_reparo,
+    conn:r.ligacoes,sensor:z.id||'sem sensor',team:r.equipe,bat:z.bateria??0,fw:z.firmware||'-',rssi:z.rssi??0,valve0:!!r.registro_fechado})});
+  S=freshState(t0);
+  S.alerts=D.alertas.map(rowToAlert);S.os=D.ordens.map(rowToOs);
+  const seq=(arr,pre)=>arr.reduce((m,x)=>{const n=parseInt(String(x.id).slice(pre.length),10);return isNaN(n)?m:Math.max(m,n)},0);
+  S.alertSeq=Math.max(2046,seq(D.alertas,'AL-'));S.osSeq=Math.max(416,seq(D.ordens,'OS-'));
+  if(!S.sectors[S.sel]&&SECT[0])S.sel=SECT.find(x=>x.id==='B2')?'B2':SECT[0].id;
+  const r=mulberry(DB.real0%100000);
+  SECT.forEach((def,i)=>{
+    const s=newSector(def);S.sectors[def.id]=s;
+    const la=S.alerts.find(a=>a.sector===def.id&&a.type==='vazamento'&&(a.status==='aberto'||a.status==='em-atendimento'));
+    if(la){s.leak=la.leakLs>0?la.leakLs:14;s.leakT0=la.startT}
+    const rows=D.leituras[i]||[];
+    const last=rows.length?new Date(rows[rows.length-1].lida_em).getTime():0;
+    if(rows.length>=30&&DB.real0-last<30*60000){
+      // leituras do banco no horário real; o intervalo até agora é completado pelo simulador
+      rows.forEach(x=>{const t=tsToT(x.lida_em);if(s.t.length&&t<=s.t[s.t.length-1])return;
+        const f=+x.vazao,e=+x.vazao_esperada;
+        s.t.push(t);s.flow.push(f);s.ex.push(e);s.press.push(+x.pressao);s.lk.push(la&&t>=la.startT?Math.max(0,f-e):0)});
+      for(let t=s.t[s.t.length-1]+1;t<=t0;t++)stepSector(s,t,r);
+      while(s.t.length>N)['t','flow','ex','press','lk'].forEach(k=>s[k].shift());
+    }else{
+      // leituras antigas demais (ex.: carga feita ontem): gera as últimas 3 h na hora
+      for(let k=N-1;k>=0;k--)stepSector(s,t0-k,r);
+    }
+    if(def.valve0){s.valve=true;s.valveT=t0}
+    s.pMean=lastMean(s.press,3);
+  });
+  $('#sim-sec').innerHTML=SECT.map(x=>`<option value="${x.id}" ${x.id==='B1'?'selected':''}>Setor ${x.id} · ${x.name}</option>`).join('');
+  home_init();
+  setDbStatus(true);
+}
+async function resetDemo(){
+  closeDrawer();
+  if(!DB.on||!sbc()){init();route();toast('Demonstração reiniciada');return}
+  const b=$('#sim-reset');b.disabled=true;b.textContent='Reiniciando no banco...';
+  DB.paused=true;DB.dirtyA.clear();DB.dirtyO.clear();DB.dirtyS.clear();
+  try{
+    while(DB.flushing)await new Promise(ok=>setTimeout(ok,100));
+    const {error}=await sbc().rpc('reiniciar_demo');if(error)throw error;
+    initFromDb(await loadFromDb());route();
+    toast('Demonstração reiniciada: banco recarregado com os dados iniciais','ok');
+  }catch(err){console.error('[banco]',err);toast('Falha ao reiniciar no banco: '+dbErro(err),'crit')}
+  finally{DB.paused=false;b.disabled=false;b.textContent='Reiniciar demonstração'}
+}
+
 function stepSector(sec,t,r){
   const d=demand(t), exp=sec.base*d;
   let leak=0;
@@ -453,10 +737,10 @@ function sectorStatus(sec){
   return worst;
 }
 function openAlert(secId,type){return S.alerts.find(a=>a.sector===secId&&a.type===type&&a.status!=='resolvido')}
-function log(a,text){a.log.push({t:S.t,text});a.ver++;S.ver++}
+function log(a,text){a.log.push({t:S.t,text});a.ver++;S.ver++;markA(a)}
 function addAlert(o){
   const a=Object.assign({id:'AL-'+(++S.alertSeq),status:'aberto',ver:0,log:[],osId:null,conf:90,lossM3:0,leakLs:0,createdT:S.t,seen:false},o);
-  S.alerts.unshift(a);S.ver++;return a;
+  S.alerts.unshift(a);S.ver++;markA(a);return a;
 }
 function createLeakAlert(sec,silent){
   const est=Math.max(sec.resid,3);
@@ -475,11 +759,15 @@ function createPressAlert(sec,band,p,silent,startT){
   if(!silent)toast(`Alerta ${band.sev}: pressão ${high?'elevada':'baixa'} no Setor ${sec.id}`,'crit');
   return a;
 }
-function init(){
-  const d=new Date(), t0=d.getHours()*60+d.getMinutes();
-  S={t:t0,ver:1,alerts:[],os:[],alertSeq:2046,osSeq:416,sel:'B2',view:'painel',openId:null,
+function freshState(t0){
+  return {t:t0,ver:1,alerts:[],os:[],alertSeq:2046,osSeq:416,sel:'B2',view:'painel',openId:null,
      ui:{hover:{},form:null,confirm:null,os:{team:null,prio:'Alta',note:''},filter:'todos',win:180,appTab:'inicio',unread:1,pushT:null,anTab:'Semana'},
      sectors:{}};
+}
+function init(){
+  const d=new Date(), t0=d.getHours()*60+d.getMinutes();
+  DB.on=false;
+  S=freshState(t0);
   const r=mulberry(20260);
   SECT.forEach(def=>{
     const s=newSector(def);S.sectors[def.id]=s;
@@ -571,15 +859,15 @@ function tick(){
     if(o.step>=4)return;
     o.wait--;
     if(o.wait<=0){
-      o.step++;o.times[o.step]=S.t;o.wait=3+Math.floor(Math.random()*3);
+      o.step++;o.times[o.step]=S.t;o.wait=3+Math.floor(Math.random()*3);markO(o);
       const a=S.alerts.find(x=>x.id===o.alertId);const sec=S.sectors[o.sector];
       if(a)log(a,`${o.id}: ${OS_STEPS[o.step].toLowerCase()} (${TEAMS[o.team]}).`);
       if(o.step<4)toast(`${o.id} · ${OS_STEPS[o.step]} · Setor ${o.sector}`);
       else{
         if(sec){
           if(a&&a.type==='vazamento'){sec.leak=0}
-          if(a&&a.type==='pressao'){sec.p=sec.pFix;sec.pTarget=0}
-          if(sec.valve){sec.valve=false;sec.valveT=null;sec.quiet=S.t+8;if(a)log(a,'Registro reaberto após o reparo.')}
+          if(a&&a.type==='pressao'){sec.p=sec.pFix;sec.pTarget=0;markS(sec)}
+          if(sec.valve){sec.valve=false;sec.valveT=null;sec.quiet=S.t+8;markS(sec);if(a)log(a,'Registro reaberto após o reparo.')}
         }
         if(a){a.status='reparo-concluido';log(a,'Reparo concluído. Valide a telemetria e marque como resolvido.')}
         toast(`${o.id} concluída no Setor ${o.sector}. Valide e resolva o alerta.`,'ok');
@@ -599,20 +887,20 @@ function toast(msg,kind=''){
 }
 function closeValve(a){
   const sec=S.sectors[a.sector];if(sec.valve)return;
-  sec.valve=true;sec.valveT=S.t;
+  sec.valve=true;sec.valveT=S.t;markS(sec);
   log(a,`Registro remoto do Setor ${sec.id} fechado. Perda deixa de crescer.`);
   toast(`Registro do Setor ${sec.id} fechado. Abastecimento do setor interrompido.`,'ok');
   S.ui.confirm=null;
 }
 function openValve(a){
-  const sec=S.sectors[a.sector];sec.valve=false;sec.valveT=null;sec.quiet=S.t+8;
+  const sec=S.sectors[a.sector];sec.valve=false;sec.valveT=null;sec.quiet=S.t+8;markS(sec);
   log(a,`Registro do Setor ${sec.id} reaberto.`);toast(`Registro do Setor ${sec.id} reaberto`);
 }
 function sendOS(a){
   const sec=S.sectors[a.sector],f=S.ui.os;
   const team=f.team||sec.team;
   const o={id:'OS-0'+(++S.osSeq),alertId:a.id,sector:a.sector,team,prio:f.prio,note:f.note.trim(),step:0,times:[S.t],wait:3};
-  S.os.unshift(o);a.osId=o.id;a.status='em-atendimento';
+  S.os.unshift(o);a.osId=o.id;a.status='em-atendimento';markO(o);
   log(a,`Ordem ${o.id} enviada para ${TEAMS[team]} (prioridade ${f.prio}). Notificação push entregue.`);
   toast(`Notificação enviada: ${TEAMS[team]} recebeu a ${o.id}`,'ok');
   S.ui.form=null;S.ui.os={team:null,prio:'Alta',note:''};
@@ -1056,17 +1344,24 @@ function updateApp(){
 
 /* ============ roteamento e eventos ============ */
 function route(){
+  if(!S)return; // o painel só existe depois do login
   const h=(location.hash||'#painel').slice(1);
   const v=VIEWS[h]?h:'painel';
   S.view=v;S.appLast=null;
   $('#ttl').textContent=VIEWS[v].t;
-  $('#sub').textContent=v==='app'?'Protótipo do aplicativo móvel · Residência Mooca':'Rede Zona Leste · 6 setores · dados simulados';
+  $('#sub').textContent=v==='app'?'Protótipo do aplicativo móvel · Residência Mooca':`Rede Zona Leste · ${SECT.length} setores · ${DB.on?'dados do Supabase':'dados simulados'}`;
   renderNav();
   if(v==='painel')renderOverview();else if(v==='alertas')renderAlertsView();else if(v==='ordens')renderOrders();else if(v==='sensores')renderSensors();else renderApp();
   window.scrollTo(0,0);
 }
 function loop(){
   tick();
+  if(DB.on){
+    DB.ticks++;
+    // a cada 15 leituras atualiza no banco a perda acumulada dos vazamentos abertos
+    if(DB.ticks%15===0)S.alerts.forEach(a=>{if(a.type==='vazamento'&&a.status!=='resolvido')markA(a)});
+    flushDb();
+  }
   $('#clock').textContent=`${hm(S.t)} · ao vivo`;
   const nav=$('#nav .count');renderNavCount();
   if(S.view==='painel')updateOverview();
@@ -1120,7 +1415,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#sim-leak')){simLeak($('#sim-sec').value);return}
   if(t.closest('#sim-press')){simPress($('#sim-sec').value);return}
   if(t.closest('#sim-home')){simHome();if(S.view!=='app'){}return}
-  if(t.closest('#sim-reset')){closeDrawer();init();route();toast('Demonstração reiniciada');return}
+  if(t.closest('#sim-reset')){resetDemo();return}
   if(!t.closest('#sim')&&$('#sim').classList.contains('on')&&!t.closest('#simbtn')){$('#sim').classList.remove('on');$('#simbtn').setAttribute('aria-expanded','false')}
 });
 document.addEventListener('keydown',e=>{
@@ -1143,9 +1438,220 @@ function toggleTheme(){
 try{const th=localStorage.getItem('gida-theme');if(th)document.documentElement.setAttribute('data-theme',th)}catch(e){}
 $('#sim-sec').innerHTML=SECT.map(s=>`<option value="${s.id}" ${s.id==='B1'?'selected':''}>Setor ${s.id} · ${s.name}</option>`).join('');
 window.addEventListener('hashchange',route);
-init();route();
-$('#clock').textContent=`${hm(S.t)} · ao vivo`;
-setInterval(loop,2000);
+// O painel não inicia sozinho: o script de login chama GIA.start() depois que o usuário entra.
+let started=false;
+window.GIA={
+  async start(){
+    if(started){route();return}
+    started=true;
+    if(window.GIA_DB){
+      $('#ttl').textContent='Carregando...';$('#view').innerHTML='<div class="empty">Carregando dados do banco (Supabase)...</div>';
+      try{initFromDb(await loadFromDb())}
+      catch(err){console.error('[banco]',err);toast('Não foi possível carregar o banco: '+dbErro(err)+' Usando dados simulados.','crit');init()}
+    }else init();
+    route();
+    $('#clock').textContent=`${hm(S.t)} · ao vivo`;
+    setInterval(loop,2000);
+  },
+  lock(){if(S)closeDrawer();$('#sim').classList.remove('on');$('#simbtn').setAttribute('aria-expanded','false')}
+};
+})();
+</script>
+
+<script>
+/* ============ LOGIN COM SUPABASE AUTH ============
+   Preencha as duas chaves abaixo com os dados do seu projeto no Supabase
+   (Project Settings > API). A chave "anon"/"publishable" é pública e pode ficar
+   no front-end. NUNCA coloque aqui a chave service_role/secret. */
+const AUTH_CONFIG={
+  SUPABASE_URL:'COLE_AQUI_A_PROJECT_URL',
+  SUPABASE_ANON_KEY:'sb_publishable_ObMvtrWcECc9zvr2hk7Tlw_IRipdo9A',
+  // Conta de demonstração para os avaliadores (opcional). Deixe vazio para esconder o botão.
+  DEMO_EMAIL:'admin@uam.com.br',
+  DEMO_PASSWORD:'123456',
+  // Contas aceitas no MODO LOCAL, usado enquanto as chaves do Supabase acima não forem preenchidas
+  // (ou se a internet cair e a biblioteca do Supabase não carregar).
+  LOCAL_USERS:[
+    {email:'admin@uam.com.br',senha:'123456',nome:'Administrador'}
+  ]
+};
+
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const body=document.body;
+const configured=/^https:\/\/.+/.test(AUTH_CONFIG.SUPABASE_URL)&&!/SEU-PROJETO|COLE-AQUI|COLE_AQUI/.test(AUTH_CONFIG.SUPABASE_URL+AUTH_CONFIG.SUPABASE_ANON_KEY);
+const libOk=!!(window.supabase&&window.supabase.createClient);
+const useSupabase=configured&&libOk;
+const sb=useSupabase?window.supabase.createClient(AUTH_CONFIG.SUPABASE_URL,AUTH_CONFIG.SUPABASE_ANON_KEY,{
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+}):localAuth();
+console.info(useSupabase?'[login] Supabase Auth ativo':'[login] Modo local ativo (Supabase não configurado)');
+window.GIA_DB=useSupabase?sb:null; // o painel usa o mesmo cliente (já logado) para ler e gravar no banco
+
+/* Modo local: imita os métodos do Supabase Auth que esta tela usa, conferindo as contas de
+   AUTH_CONFIG.LOCAL_USERS no próprio navegador. A sessão fica salva no localStorage. */
+function localAuth(){
+  const KEY='gia-sessao-local',subs=[];
+  const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+  const write=v=>{try{v?localStorage.setItem(KEY,JSON.stringify(v)):localStorage.removeItem(KEY)}catch(e){}};
+  const emit=(ev,v)=>subs.slice().forEach(f=>f(ev,v));
+  return {auth:{
+    onAuthStateChange(f){subs.push(f);const v=read();setTimeout(()=>f('INITIAL_SESSION',v),0);
+      return {data:{subscription:{unsubscribe(){subs.splice(subs.indexOf(f),1)}}}}},
+    async signInWithPassword({email,password}){
+      await new Promise(r=>setTimeout(r,350));
+      const u=(AUTH_CONFIG.LOCAL_USERS||[]).find(x=>x.email.toLowerCase()===String(email).toLowerCase()&&x.senha===password);
+      if(!u)return {data:null,error:{message:'Invalid login credentials'}};
+      const v={user:{email:u.email,user_metadata:{nome:u.nome}}};write(v);emit('SIGNED_IN',v);
+      return {data:v,error:null};
+    },
+    async signOut(){if(read()){write(null);emit('SIGNED_OUT',null)}return {error:null}},
+    async resetPasswordForEmail(){return {error:null}},
+    async updateUser(){return {data:null,error:{message:'local'}}}
+  }};
+}
+
+// Quem chega pelo link de "esqueci minha senha" volta com type=recovery na URL
+let recovering=/type=recovery/.test(location.hash+location.search);
+
+/* ---------- interface ---------- */
+const FORMS=['login','forgot','reset'];
+function show(view){
+  FORMS.forEach(v=>{$('#f-'+v).hidden=v!==view;msg(v,null)});
+  const first=$('#f-'+view+' input');if(first&&body.classList.contains('locked'))setTimeout(()=>first.focus(),30);
+}
+function msg(view,text,kind){
+  const el=$('#msg-'+view);if(!el)return;
+  if(!text){el.hidden=true;el.textContent='';return}
+  el.className='auth-msg'+(kind?' '+kind:'');el.textContent=text;el.hidden=false;
+}
+function busy(form,on){
+  const b=form.querySelector('button[type="submit"]');b.disabled=on;b.classList.toggle('busy',on);
+  form.querySelectorAll('input').forEach(i=>i.readOnly=on);
+}
+function invalid(input,on){input.setAttribute('aria-invalid',on?'true':'false')}
+const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+function traduz(err){
+  const m=String(err&&(err.message||err)||'').toLowerCase();
+  if(m.includes('invalid login credentials'))return 'E-mail ou senha incorretos.';
+  if(m.includes('email not confirmed'))return 'Este e-mail ainda não foi confirmado. Abra o link de confirmação enviado para ele.';
+  if(m.includes('rate limit')||m.includes('too many')||m.includes('security purposes'))return 'Muitas tentativas seguidas. Aguarde um pouco e tente de novo.';
+  if(m.includes('failed to fetch')||m.includes('network')||m.includes('load failed'))return 'Sem conexão com o servidor. Verifique a internet e tente de novo.';
+  if(m.includes('should be different'))return 'A nova senha precisa ser diferente da atual.';
+  if(m.includes('at least')||m.includes('weak'))return 'Senha fraca. Use pelo menos 6 caracteres.';
+  if(m.includes('expired')||m.includes('invalid')&&m.includes('token'))return 'O link expirou. Peça um novo em "Esqueci minha senha".';
+  return 'Não foi possível concluir agora. Tente de novo em instantes.';
+}
+function initials(n){const p=n.trim().split(/\s+/);return((p[0]||'?')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase()}
+
+/* ---------- estados ---------- */
+function unlock(user){
+  const meta=user.user_metadata||{};
+  const nome=meta.nome||meta.name||meta.full_name||user.email.split('@')[0];
+  $('#user-name').textContent=nome;$('#user-mail').textContent=user.email;$('#user-av').textContent=initials(nome);
+  body.classList.remove('booting','locked');body.classList.add('unlocked');
+  window.GIA.start();
+}
+function lock(view){
+  window.GIA.lock();
+  body.classList.remove('booting','unlocked');body.classList.add('locked');
+  show(view||'login');
+}
+
+/* ---------- inicialização ---------- */
+if(AUTH_CONFIG.DEMO_EMAIL&&AUTH_CONFIG.DEMO_PASSWORD)$('#demo-wrap').hidden=false;
+{
+  // O Supabase avisa toda mudança de sessão: sessão inicial, login, logout, token renovado e link de recuperação.
+  sb.auth.onAuthStateChange((event,session)=>{
+    if(event==='PASSWORD_RECOVERY'){recovering=true;lock('reset');return}
+    if(recovering){if(event==='INITIAL_SESSION')lock('reset');return}
+    if(event==='SIGNED_OUT'||!session){if(!body.classList.contains('locked'))lock('login');return}
+    if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='USER_UPDATED'){
+      if(!body.classList.contains('unlocked'))unlock(session.user);
+    }
+  });
+  // Segurança: se o servidor não responder, mostra o login em vez de travar no carregamento.
+  setTimeout(()=>{if(body.classList.contains('booting'))lock('login')},8000);
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-goto]');
+  if(g){
+    show(g.dataset.goto);
+    if(g.dataset.goto==='forgot')$('#fg-email').value=$('#l-email').value.trim();
+    return;
+  }
+  const t=e.target.closest('.pw-t');
+  if(t){
+    const inp=document.getElementById(t.dataset.pw),vis=inp.type==='password';
+    inp.type=vis?'text':'password';t.setAttribute('aria-pressed',String(vis));
+    t.setAttribute('aria-label',vis?'Ocultar senha':'Mostrar senha');inp.focus();
+  }
+});
+$('#l-pass').addEventListener('keyup',e=>{$('#caps-l').hidden=!(e.getModifierState&&e.getModifierState('CapsLock'))});
+['l-email','l-pass','fg-email','r-pass','r-pass2'].forEach(id=>$('#'+id).addEventListener('input',e=>invalid(e.target,false)));
+
+$('#f-login').addEventListener('submit',async e=>{
+  e.preventDefault();if(!sb)return;
+  const f=e.currentTarget,em=$('#l-email'),pw=$('#l-pass'),email=em.value.trim();
+  msg('login',null);
+  if(!emailOk(email)){invalid(em,true);msg('login','Digite um e-mail válido.');em.focus();return}
+  if(!pw.value){invalid(pw,true);msg('login','Digite a sua senha.');pw.focus();return}
+  busy(f,true);
+  try{
+    const {error}=await sb.auth.signInWithPassword({email,password:pw.value});
+    if(error)throw error;
+    pw.value='';pw.type='password';
+    // a troca para o painel acontece no onAuthStateChange (evento SIGNED_IN)
+  }catch(err){
+    msg('login',traduz(err));invalid(pw,true);pw.select();
+  }finally{busy(f,false)}
+});
+
+$('#demo-btn').addEventListener('click',()=>{
+  $('#l-email').value=AUTH_CONFIG.DEMO_EMAIL;$('#l-pass').value=AUTH_CONFIG.DEMO_PASSWORD;
+  $('#f-login').requestSubmit();
+});
+
+$('#f-forgot').addEventListener('submit',async e=>{
+  e.preventDefault();if(!sb)return;
+  const f=e.currentTarget,em=$('#fg-email'),email=em.value.trim();
+  if(!emailOk(email)){invalid(em,true);msg('forgot','Digite um e-mail válido.');em.focus();return}
+  busy(f,true);
+  try{
+    if(!useSupabase){msg('forgot','A recuperação por e-mail só funciona com o Supabase configurado. Fale com o administrador do sistema.','info');return}
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(error)throw error;
+    // Mesma mensagem exista ou não a conta, para não revelar quais e-mails estão cadastrados.
+    msg('forgot','Se esse e-mail estiver cadastrado, você vai receber um link em instantes. Confira também o spam.','ok');
+  }catch(err){msg('forgot',traduz(err))}
+  finally{busy(f,false)}
+});
+
+$('#f-reset').addEventListener('submit',async e=>{
+  e.preventDefault();if(!sb)return;
+  const f=e.currentTarget,p1=$('#r-pass'),p2=$('#r-pass2');
+  if(p1.value.length<6){invalid(p1,true);msg('reset','A senha precisa ter pelo menos 6 caracteres.');p1.focus();return}
+  if(p1.value!==p2.value){invalid(p2,true);msg('reset','As duas senhas não são iguais.');p2.focus();return}
+  busy(f,true);
+  try{
+    const {data,error}=await sb.auth.updateUser({password:p1.value});
+    if(error)throw error;
+    recovering=false;p1.value=p2.value='';
+    history.replaceState(null,'',location.pathname+'#painel');
+    unlock(data.user);
+  }catch(err){msg('reset',traduz(err))}
+  finally{busy(f,false)}
+});
+
+$('#logout').addEventListener('click',async()=>{
+  const b=$('#logout');b.disabled=true;
+  try{await sb.auth.signOut()}catch(err){/* sem internet: encerra só neste aparelho */}
+  try{await sb.auth.signOut({scope:'local'})}catch(err){}
+  b.disabled=false;lock('login');
+});
 })();
 </script>
 
